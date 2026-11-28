@@ -1,25 +1,8 @@
 {
-  "generated": "2026-11-28T06:22:08Z",
+  "generated": "2026-11-28T16:38:30Z",
   "source": "https://ccfddl.github.io/conference/allconf.yml",
-  "total": 323,
+  "total": 322,
   "conferences": [
-    {
-      "id": "iconip2026_20260531",
-      "title": "ICONIP",
-      "full_name": "International Conference on Neural Information Processing",
-      "sub": "AI",
-      "sub_name": "Artificial Intelligence",
-      "ccf": "C",
-      "core": "B",
-      "year": 2026,
-      "deadline": "2026-05-31T23:59:59-1200",
-      "abstract_deadline": null,
-      "timezone": "UTC-12",
-      "date": "November 23-27, 2026",
-      "place": "Melbourne, Australia",
-      "link": "https://www.iconip2026.org/",
-      "comment": ""
-    },
     {
       "id": "vldb27_20260601",
       "title": "VLDB",
@@ -899,7 +882,7 @@
       "deadline": "2026-07-17T23:59:59+0000",
       "abstract_deadline": "2026-07-10T23:59:59+0000",
       "timezone": "AoE",
-      "date": "June 13-19, 2027",
+      "date": "June 13-18, 2027",
       "place": "Huntington Beach, CA, USA",
       "link": "https://2027.sigmod.org/",
       "comment": "round 3"
@@ -2599,7 +2582,7 @@
       "deadline": "2026-10-17T23:59:59+0000",
       "abstract_deadline": "2026-10-10T23:59:59+0000",
       "timezone": "AoE",
-      "date": "June 13-19, 2027",
+      "date": "June 13-18, 2027",
       "place": "Huntington Beach, CA, USA",
       "link": "https://2027.sigmod.org/",
       "comment": "round 4"
@@ -3806,7 +3789,7 @@
       "deadline": "2026-12-10T23:59:59+0000",
       "abstract_deadline": "2026-12-03T23:59:59+0000",
       "timezone": "AoE",
-      "date": "June 13-19, 2027",
+      "date": "June 13-18, 2027",
       "place": "Huntington Beach, California, USA",
       "link": "https://2027.sigmod.org/",
       "comment": "Second Submission Cycle"
