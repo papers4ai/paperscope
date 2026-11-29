@@ -1,7 +1,7 @@
 {
-  "generated": "2026-11-29T12:57:17Z",
+  "generated": "2026-11-29T22:28:45Z",
   "source": "https://ccfddl.github.io/conference/allconf.yml",
-  "total": 320,
+  "total": 321,
   "conferences": [
     {
       "id": "conext26_20260605",
@@ -4880,6 +4880,23 @@
       "date": "August 22-25, 2027",
       "place": "Nijmegen, Netherlands",
       "link": "https://fscd-cade.science.ru.nl/",
+      "comment": ""
+    },
+    {
+      "id": "sat27_20270222",
+      "title": "SAT",
+      "full_name": "International Conference on Theory and Applications of Satisfiability Testing",
+      "sub": "CT",
+      "sub_name": "Computing Theory",
+      "ccf": "B",
+      "core": "A",
+      "year": 2027,
+      "deadline": "2027-02-22T23:59:59+0000",
+      "abstract_deadline": "2027-02-15T23:59:59+0000",
+      "timezone": "AoE",
+      "date": "July 5-9, 2027",
+      "place": "Barcelona, Spain",
+      "link": "https://satisfiability.org/SAT27/",
       "comment": ""
     },
     {
