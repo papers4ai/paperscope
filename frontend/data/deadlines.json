@@ -1,7 +1,7 @@
 {
-  "generated": "2026-12-04T10:06:10Z",
+  "generated": "2026-12-04T20:19:47Z",
   "source": "https://ccfddl.github.io/conference/allconf.yml",
-  "total": 319,
+  "total": 320,
   "conferences": [
     {
       "id": "pg26_20260608",
@@ -1549,6 +1549,23 @@
       "place": "TBD",
       "link": "https://www.sigmobile.org/mobicom/2027/",
       "comment": "Summer Deadlines"
+    },
+    {
+      "id": "dsc26_20260905",
+      "title": "DSC",
+      "full_name": "International Conference on Data Science in Cyberspace",
+      "sub": "DB",
+      "sub_name": "Database / Data Mining",
+      "ccf": "N",
+      "core": "N",
+      "year": 2026,
+      "deadline": "2026-09-05T23:59:59+0000",
+      "abstract_deadline": null,
+      "timezone": "AoE",
+      "date": "November 6-8, 2026",
+      "place": "Qingdao, China",
+      "link": "https://dsc.pcl.ac.cn/2026/",
+      "comment": ""
     },
     {
       "id": "pacificvis27_20260908",
@@ -3472,23 +3489,6 @@
       "comment": "Acceptance is conditional on shepherding. March 6 is date-only; clock and time zone are repository defaults."
     },
     {
-      "id": "cpal27_20261205",
-      "title": "CPAL",
-      "full_name": "The Conference on Parsimony and Learning",
-      "sub": "AI",
-      "sub_name": "Artificial Intelligence",
-      "ccf": "N",
-      "core": "N",
-      "year": 2027,
-      "deadline": "2026-12-05T23:59:59+0000",
-      "abstract_deadline": null,
-      "timezone": "AoE",
-      "date": "March 23-26, 2027",
-      "place": "Tokyo, Japan",
-      "link": "https://cpal.cc/",
-      "comment": ""
-    },
-    {
       "id": "ics27_20261207",
       "title": "ICS",
       "full_name": "ACM International Conference on Supercomputing",
@@ -3606,6 +3606,23 @@
       "place": "Macau, China",
       "link": "https://asiaccs2027.cityu.edu.mo/index.html",
       "comment": "2nd round Deadline"
+    },
+    {
+      "id": "cpal27_20261212",
+      "title": "CPAL",
+      "full_name": "The Conference on Parsimony and Learning",
+      "sub": "AI",
+      "sub_name": "Artificial Intelligence",
+      "ccf": "N",
+      "core": "N",
+      "year": 2027,
+      "deadline": "2026-12-12T23:59:59+0000",
+      "abstract_deadline": null,
+      "timezone": "AoE",
+      "date": "March 23-26, 2027",
+      "place": "Tokyo, Japan",
+      "link": "https://cpal.cc/",
+      "comment": ""
     },
     {
       "id": "isca27_20261213",
