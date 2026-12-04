@@ -1,25 +1,8 @@
 {
-  "generated": "2026-12-03T17:50:57Z",
+  "generated": "2026-12-04T10:06:10Z",
   "source": "https://ccfddl.github.io/conference/allconf.yml",
-  "total": 320,
+  "total": 319,
   "conferences": [
-    {
-      "id": "icdm2026_20260606",
-      "title": "ICDM",
-      "full_name": "IEEE International Conference on Data Mining",
-      "sub": "DB",
-      "sub_name": "Database / Data Mining",
-      "ccf": "B",
-      "core": "A*",
-      "year": 2026,
-      "deadline": "2026-06-06T23:59:59+0000",
-      "abstract_deadline": null,
-      "timezone": "AoE",
-      "date": "November 13-15, 2026",
-      "place": "Shenyang, China",
-      "link": "http://icdm2026.neu.edu.cn/",
-      "comment": ""
-    },
     {
       "id": "pg26_20260608",
       "title": "PG",
