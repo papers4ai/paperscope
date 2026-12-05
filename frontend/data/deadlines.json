@@ -1,7 +1,7 @@
 {
-  "generated": "2026-12-04T20:19:47Z",
+  "generated": "2026-12-05T06:04:48Z",
   "source": "https://ccfddl.github.io/conference/allconf.yml",
-  "total": 320,
+  "total": 323,
   "conferences": [
     {
       "id": "pg26_20260608",
@@ -4101,6 +4101,23 @@
       "comment": "Round 2"
     },
     {
+      "id": "ccs27_20270115",
+      "title": "CCS",
+      "full_name": "ACM Conference on Computer and Communications Security",
+      "sub": "SC",
+      "sub_name": "Security",
+      "ccf": "A",
+      "core": "A*",
+      "year": 2027,
+      "deadline": "2027-01-15T23:59:59+0000",
+      "abstract_deadline": "2027-01-11T23:59:59+0000",
+      "timezone": "AoE",
+      "date": "October 11-15, 2027",
+      "place": "Atlanta, USA",
+      "link": "https://www.sigsac.org/ccs/CCS2027/",
+      "comment": "Cycle 1"
+    },
+    {
       "id": "ches27_20270115",
       "title": "CHES",
       "full_name": "International Conference on Cryptographic Hardware and Embedded Systems",
@@ -4456,6 +4473,23 @@
       "place": "Atlanta, GA, USA",
       "link": "https://spaa.acm.org/",
       "comment": "Cycle 2"
+    },
+    {
+      "id": "chase27_20270131",
+      "title": "CHASE",
+      "full_name": "IEEE/ACM Conference on Connected Health: Applications, Systems and Engineering Technologies",
+      "sub": "MX",
+      "sub_name": "Interdisciplinary",
+      "ccf": "N",
+      "core": "N",
+      "year": 2027,
+      "deadline": "2027-01-31T23:59:59+0000",
+      "abstract_deadline": null,
+      "timezone": "AoE",
+      "date": "Early August, 2027",
+      "place": "Chapel Hill, NC, USA",
+      "link": "https://conferences.computer.org/chase2027/",
+      "comment": ""
     },
     {
       "id": "blocksys2027_20270131",
@@ -5289,6 +5323,23 @@
       "place": "Hefei, China",
       "link": "https://securecomm.eai-conferences.org/2027/",
       "comment": "Full Paper Submission deadline (Cycle 2)"
+    },
+    {
+      "id": "ccs27_20270419",
+      "title": "CCS",
+      "full_name": "ACM Conference on Computer and Communications Security",
+      "sub": "SC",
+      "sub_name": "Security",
+      "ccf": "A",
+      "core": "A*",
+      "year": 2027,
+      "deadline": "2027-04-19T23:59:59+0000",
+      "abstract_deadline": "2027-04-12T23:59:59+0000",
+      "timezone": "AoE",
+      "date": "October 11-15, 2027",
+      "place": "Atlanta, USA",
+      "link": "https://www.sigsac.org/ccs/CCS2027/",
+      "comment": "Cycle 2"
     },
     {
       "id": "cgi27_20270421",
