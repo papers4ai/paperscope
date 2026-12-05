@@ -1,7 +1,7 @@
 {
-  "generated": "2026-12-05T06:04:48Z",
+  "generated": "2026-12-05T16:49:25Z",
   "source": "https://ccfddl.github.io/conference/allconf.yml",
-  "total": 323,
+  "total": 322,
   "conferences": [
     {
       "id": "pg26_20260608",
@@ -18,23 +18,6 @@
       "date": "October 6-9, 2026",
       "place": "Singapore Management University, Singapore",
       "link": "https://pacificgraphics2026.github.io/",
-      "comment": ""
-    },
-    {
-      "id": "cicai26_20260608",
-      "title": "CICAI",
-      "full_name": "CAAI International Conference on Artificial Intelligence",
-      "sub": "AI",
-      "sub_name": "Artificial Intelligence",
-      "ccf": "N",
-      "core": "N",
-      "year": 2026,
-      "deadline": "2026-06-08T23:59:59+0800",
-      "abstract_deadline": null,
-      "timezone": "UTC+8",
-      "date": "October 17-19, 2026",
-      "place": "Haining, Zhejiang, China",
-      "link": "https://cicai.caai.cn/index.html",
       "comment": ""
     },
     {
