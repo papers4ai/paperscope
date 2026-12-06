@@ -1,7 +1,7 @@
 {
-  "generated": "2026-12-06T12:53:36Z",
+  "generated": "2026-12-06T22:38:33Z",
   "source": "https://ccfddl.github.io/conference/allconf.yml",
-  "total": 321,
+  "total": 323,
   "conferences": [
     {
       "id": "edbt27_20260610",
@@ -1018,7 +1018,7 @@
       "deadline": "2026-08-03T23:59:59-1200",
       "abstract_deadline": null,
       "timezone": "UTC-12",
-      "date": "March 9-14, 2027",
+      "date": "March 10-12, 2027",
       "place": "Athens, Greece",
       "link": "https://2027.eacl.org/",
       "comment": "ARR Submission"
@@ -2259,7 +2259,7 @@
       "deadline": "2026-10-11T23:59:59-1200",
       "abstract_deadline": null,
       "timezone": "UTC-12",
-      "date": "March 9-14, 2027",
+      "date": "March 10-12, 2027",
       "place": "Athens, Greece",
       "link": "https://2027.eacl.org/",
       "comment": "EACL commitment after ARR meta-reviews; reviewed papers only"
@@ -4452,7 +4452,7 @@
       "deadline": "2027-01-31T23:59:59+0000",
       "abstract_deadline": null,
       "timezone": "AoE",
-      "date": "Early August, 2027",
+      "date": "August 2-5, 2027",
       "place": "Chapel Hill, NC, USA",
       "link": "https://conferences.computer.org/chase2027/",
       "comment": ""
@@ -5104,6 +5104,23 @@
       "comment": "Regular papers; rebuttal notification April 15, 2027"
     },
     {
+      "id": "fast28_20270316",
+      "title": "FAST",
+      "full_name": "USENIX Conference on File and Storage Technologies",
+      "sub": "DS",
+      "sub_name": "Computer Architecture",
+      "ccf": "A",
+      "core": "A",
+      "year": 2028,
+      "deadline": "2027-03-16T23:59:59+0000",
+      "abstract_deadline": null,
+      "timezone": "AoE",
+      "date": "February 28-March 1, 2028",
+      "place": "Seattle, WA, USA",
+      "link": "https://www.usenix.org/conference/fast28",
+      "comment": "Spring deadline; USENIX preliminary CFP"
+    },
+    {
       "id": "models27_20270319",
       "title": "MoDELS",
       "full_name": "International Conference on Model Driven Engineering Languages and Systems",
@@ -5240,23 +5257,6 @@
       "comment": ""
     },
     {
-      "id": "ecai27_20270414",
-      "title": "ECAI",
-      "full_name": "European Conference on Artificial Intelligence",
-      "sub": "AI",
-      "sub_name": "Artificial Intelligence",
-      "ccf": "B",
-      "core": "A",
-      "year": 2027,
-      "deadline": "2027-04-14T23:59:59+0000",
-      "abstract_deadline": null,
-      "timezone": "AoE",
-      "date": "October 4-7, 2027",
-      "place": "Athens, Greece",
-      "link": "https://ecai2027.org/",
-      "comment": ""
-    },
-    {
       "id": "ches27_20270415",
       "title": "CHES",
       "full_name": "International Conference on Cryptographic Hardware and Embedded Systems",
@@ -5359,6 +5359,23 @@
       "comment": "Main track; author response period: June 15-18, 2027"
     },
     {
+      "id": "ecai27_20270430",
+      "title": "ECAI",
+      "full_name": "European Conference on Artificial Intelligence",
+      "sub": "AI",
+      "sub_name": "Artificial Intelligence",
+      "ccf": "B",
+      "core": "A",
+      "year": 2027,
+      "deadline": "2027-04-30T23:59:59+0000",
+      "abstract_deadline": "2027-04-26T23:59:59+0000",
+      "timezone": "AoE",
+      "date": "October 4-7, 2027",
+      "place": "Athens, Greece",
+      "link": "https://ecai2027.org/",
+      "comment": "Main track; phase 1 notification June 11; author response June 26-30."
+    },
+    {
       "id": "apweb27_20270514",
       "title": "APWeb-WAIM",
       "full_name": "APWeb-WAIM joint international conference on Web and Big Data",
@@ -5459,6 +5476,23 @@
       "place": "Brisbane, Australia",
       "link": "https://icdm2027-website.onrender.com/",
       "comment": "Full papers; dates are tentative and subject to change"
+    },
+    {
+      "id": "fast28_20270907",
+      "title": "FAST",
+      "full_name": "USENIX Conference on File and Storage Technologies",
+      "sub": "DS",
+      "sub_name": "Computer Architecture",
+      "ccf": "A",
+      "core": "A",
+      "year": 2028,
+      "deadline": "2027-09-07T23:59:59+0000",
+      "abstract_deadline": null,
+      "timezone": "AoE",
+      "date": "February 28-March 1, 2028",
+      "place": "Seattle, WA, USA",
+      "link": "https://www.usenix.org/conference/fast28",
+      "comment": "Fall deadline; USENIX preliminary CFP"
     }
   ]
 }
