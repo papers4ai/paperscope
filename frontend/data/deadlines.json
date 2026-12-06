@@ -1,25 +1,8 @@
 {
-  "generated": "2026-12-05T16:49:25Z",
+  "generated": "2026-12-06T01:29:29Z",
   "source": "https://ccfddl.github.io/conference/allconf.yml",
-  "total": 322,
+  "total": 321,
   "conferences": [
-    {
-      "id": "pg26_20260608",
-      "title": "PG",
-      "full_name": "Pacific Graphics, The Pacific Conference on Computer Graphics and Applications",
-      "sub": "CG",
-      "sub_name": "Graphics & Multimedia",
-      "ccf": "B",
-      "core": "N",
-      "year": 2026,
-      "deadline": "2026-06-08T23:59:59+0000",
-      "abstract_deadline": "2026-06-01T23:59:59+0000",
-      "timezone": "AoE",
-      "date": "October 6-9, 2026",
-      "place": "Singapore Management University, Singapore",
-      "link": "https://pacificgraphics2026.github.io/",
-      "comment": ""
-    },
     {
       "id": "edbt27_20260610",
       "title": "EDBT",
