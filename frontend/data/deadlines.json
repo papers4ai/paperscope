@@ -1,25 +1,8 @@
 {
-  "generated": "2026-12-07T06:18:50Z",
+  "generated": "2026-12-07T21:25:34Z",
   "source": "https://ccfddl.github.io/conference/allconf.yml",
-  "total": 323,
+  "total": 322,
   "conferences": [
-    {
-      "id": "edbt27_20260610",
-      "title": "EDBT",
-      "full_name": "International Conference on Extending Database Technology",
-      "sub": "DB",
-      "sub_name": "Database / Data Mining",
-      "ccf": "B",
-      "core": "A",
-      "year": 2027,
-      "deadline": "2026-06-10T12:00:00+0000",
-      "abstract_deadline": null,
-      "timezone": "AoE",
-      "date": "April 6-9, 2027",
-      "place": "Lille, France",
-      "link": "https://edbticdt2027.github.io/",
-      "comment": ""
-    },
     {
       "id": "iccd26_20260610",
       "title": "ICCD",
@@ -2565,7 +2548,7 @@
       "deadline": "2026-10-30T21:00:00+0000",
       "abstract_deadline": null,
       "timezone": "UTC",
-      "date": "June 21-25, 2027",
+      "date": "June 22-24, 2027",
       "place": "Bellevue, Washington, USA",
       "link": "https://mlsys.org/",
       "comment": ""
