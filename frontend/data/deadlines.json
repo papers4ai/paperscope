@@ -1,42 +1,8 @@
 {
-  "generated": "2026-12-07T21:25:34Z",
+  "generated": "2026-12-08T09:53:30Z",
   "source": "https://ccfddl.github.io/conference/allconf.yml",
-  "total": 322,
+  "total": 323,
   "conferences": [
-    {
-      "id": "iccd26_20260610",
-      "title": "ICCD",
-      "full_name": "International Conference on Computer Design",
-      "sub": "DS",
-      "sub_name": "Computer Architecture",
-      "ccf": "B",
-      "core": "C",
-      "year": 2026,
-      "deadline": "2026-06-10T23:59:59+0000",
-      "abstract_deadline": "2026-06-03T23:59:59+0000",
-      "timezone": "AoE",
-      "date": "November 16-18, 2026",
-      "place": "Hong Kong SAR, China",
-      "link": "https://www.iccd-conf.com/2026/home.html",
-      "comment": ""
-    },
-    {
-      "id": "acmturc2026_20260610",
-      "title": "ACM TURC",
-      "full_name": "ACM Turing Award Celebration Conference - China",
-      "sub": "MX",
-      "sub_name": "Interdisciplinary",
-      "ccf": "N",
-      "core": "N",
-      "year": 2026,
-      "deadline": "2026-06-10T23:59:59+0000",
-      "abstract_deadline": null,
-      "timezone": "AoE",
-      "date": "July 11-12, 2026",
-      "place": "Hangzhou, China",
-      "link": "https://www.acmturc.com/2026/en/",
-      "comment": ""
-    },
     {
       "id": "atc2026_20260611",
       "title": "SIGOPS ATC",
@@ -3761,6 +3727,23 @@
       "comment": ""
     },
     {
+      "id": "sstd27_20261219",
+      "title": "SSTD",
+      "full_name": "International Symposium on Spatial and Temporal Data",
+      "sub": "DB",
+      "sub_name": "Database / Data Mining",
+      "ccf": "C",
+      "core": "B",
+      "year": 2027,
+      "deadline": "2026-12-19T23:59:59+0000",
+      "abstract_deadline": "2026-12-13T23:59:59+0000",
+      "timezone": "AoE",
+      "date": "TBD",
+      "place": "Raleigh, North Carolina, USA",
+      "link": "https://sstdconf27.github.io/",
+      "comment": "Round 1; Regular research papers; extended from November 29 / December 6, 2026; notification January 2027 (TBD)"
+    },
+    {
       "id": "gmp27_20261221",
       "title": "GMP",
       "full_name": "International Conference on Geometric Modeling and Processing",
@@ -4509,6 +4492,23 @@
       "comment": ""
     },
     {
+      "id": "iwqos27_20270201",
+      "title": "IWQoS",
+      "full_name": "IEEE/ACM International Symposium on Quality of Service",
+      "sub": "NW",
+      "sub_name": "Network Systems",
+      "ccf": "B",
+      "core": "B",
+      "year": 2027,
+      "deadline": "2027-02-01T00:00:00-0500",
+      "abstract_deadline": "2027-01-25T00:00:00-0500",
+      "timezone": "UTC-5",
+      "date": "June 7-9, 2027",
+      "place": "Atlanta, Georgia, United States",
+      "link": "https://iwqos2027.ieee-iwqos.org/",
+      "comment": ""
+    },
+    {
       "id": "vldb27_20270201",
       "title": "VLDB",
       "full_name": "International Conference on Very Large Data Bases",
@@ -5238,6 +5238,23 @@
       "place": "Foz do Iguaçu, Brazil",
       "link": "https://ijcb2027.ieee-biometrics.org/",
       "comment": ""
+    },
+    {
+      "id": "sstd27_20270411",
+      "title": "SSTD",
+      "full_name": "International Symposium on Spatial and Temporal Data",
+      "sub": "DB",
+      "sub_name": "Database / Data Mining",
+      "ccf": "C",
+      "core": "B",
+      "year": 2027,
+      "deadline": "2027-04-11T23:59:59+0000",
+      "abstract_deadline": "2027-04-04T23:59:59+0000",
+      "timezone": "AoE",
+      "date": "TBD",
+      "place": "Raleigh, North Carolina, USA",
+      "link": "https://sstdconf27.github.io/",
+      "comment": "Round 2; Regular research papers; notification June 2027 (TBD)"
     },
     {
       "id": "ches27_20270415",
