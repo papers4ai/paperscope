@@ -1,42 +1,8 @@
 {
-  "generated": "2026-12-08T09:53:30Z",
+  "generated": "2026-12-08T23:07:46Z",
   "source": "https://ccfddl.github.io/conference/allconf.yml",
-  "total": 323,
+  "total": 321,
   "conferences": [
-    {
-      "id": "atc2026_20260611",
-      "title": "SIGOPS ATC",
-      "full_name": "ACM SIGOPS Annual Technical Conference",
-      "sub": "DS",
-      "sub_name": "Computer Architecture",
-      "ccf": "A",
-      "core": "A",
-      "year": 2026,
-      "deadline": "2026-06-11T11:59:59+0000",
-      "abstract_deadline": null,
-      "timezone": "UTC+0",
-      "date": "November 16-18, 2026",
-      "place": "Hyatt Hotel, Shatin, Hong Kong, China",
-      "link": "https://sigops.org/s/conferences/atc/2026/index.html",
-      "comment": ""
-    },
-    {
-      "id": "icde27_20260611",
-      "title": "ICDE",
-      "full_name": "IEEE International Conference on Data Engineering",
-      "sub": "DB",
-      "sub_name": "Database / Data Mining",
-      "ccf": "A",
-      "core": "A*",
-      "year": 2027,
-      "deadline": "2026-06-11T17:00:00+0000",
-      "abstract_deadline": null,
-      "timezone": "PT",
-      "date": "May 17-21, 2027",
-      "place": "Copenhagen, Denmark",
-      "link": "https://icde2027.github.io/",
-      "comment": "first round; notification date is approximate"
-    },
     {
       "id": "cgo2027_20260611",
       "title": "IEEE/ACM CGO",
@@ -3942,9 +3908,9 @@
       "deadline": "2027-01-11T23:59:59+0000",
       "abstract_deadline": null,
       "timezone": "AoE",
-      "date": "TBD",
+      "date": "April 2, 2027",
       "place": "Ghent, Belgium",
-      "link": "https://nossdav.org/",
+      "link": "https://nossdav.org/2027/",
       "comment": ""
     },
     {
