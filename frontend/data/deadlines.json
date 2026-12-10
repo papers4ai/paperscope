@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-10T02:25:28Z",
+  "generated": "2026-12-10T19:14:46Z",
   "source": "https://ccfddl.github.io/conference/allconf.yml",
   "total": 317,
   "conferences": [
@@ -5121,7 +5121,7 @@
       "comment": "Submission Deadline Round 2"
     },
     {
-      "id": "ijcb2027_20270410",
+      "id": "ijcb2027_20270409",
       "title": "IJCB",
       "full_name": "International Joint Conference on Biometrics",
       "sub": "AI",
@@ -5129,7 +5129,7 @@
       "ccf": "C",
       "core": "B",
       "year": 2027,
-      "deadline": "2027-04-10T23:59:59+0000",
+      "deadline": "2027-04-09T23:59:59+0000",
       "abstract_deadline": null,
       "timezone": "AoE",
       "date": "September 13-17, 2027",
