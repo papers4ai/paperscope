@@ -2,9 +2,10 @@ import { getPaper,
          signInWithEmail, signUpWithEmail, signInWithGitHub, signOut,
          onAuthStateChange, handleOAuthCallback, getStoredSession } from "./supabase.js?v=20261212b";
 import { S2_PAPER_API } from "./config.js?v=20261212b";
-import { createDirectionMatcher, createResearchDirections } from "./research-directions.js?v=20261212c";
-import { createPersonalDashboard, summarizePaperScope } from "./personal-dashboard.js?v=20261212c";
+import { createDirectionMatcher, createResearchDirections } from "./research-directions.js?v=20261212d";
+import { beijingDateKey, createPersonalDashboard, paperPublicationDay, summarizePaperScope } from "./personal-dashboard.js?v=20261212d";
 import { createPaperCollection, createPaperShardFetcher } from "./paper-loading.js?v=20261212b";
+import { createResearchTrends } from "./research-trends.js?v=20261212d";
 
 const state = {
   mode: "feed",
@@ -1053,6 +1054,8 @@ let directionSignature = "";
 let topicCountWork;
 let topicCounts = {};
 let defaultArxivTotal = null;
+let dailyCards = {};
+let dailyCardWork;
 let dashboardScope = { metrics: null, status: "loading" };
 
 function publishDashboard() {
@@ -1061,7 +1064,11 @@ function publishDashboard() {
   const scopeLabel = dashboardScope.filtered
     ? scopedName + (currentLang === "zh" ? " · 当前筛选" : " · Current filters")
     : undefined;
-  personalDashboard.update({ ...dashboardScope, scopeLabel, allTotal: defaultArxivTotal, counts: topicCounts });
+  const today = dailyCards.day === beijingDateKey() ? dailyCards : {};
+  personalDashboard.update({
+    ...dashboardScope, scopeLabel, allTotal: defaultArxivTotal, counts: topicCounts,
+    allToday: today.total ?? null, todayCounts: today.counts,
+  });
 }
 
 function setDashboardScope(metrics, status, filtered = false) {
@@ -1075,14 +1082,82 @@ function setDashboardDirections(snapshot) {
     directionSignature = signature;
     topicCountWork = null;
     topicCounts = {};
+    dailyCardWork = null;
+    dailyCards = { ...dailyCards, counts: {} };
   }
   if (snapshot.selectedId !== directionSnapshot.selectedId) {
     dashboardScope = { metrics: null, status: "loading" };
   }
   directionSnapshot = snapshot;
+  personalTrends.setDirections(snapshot);
   personalDashboard.setDirections(snapshot);
   publishDashboard();
   updateTopicCounts();
+  if (state.mode === "feed" || state.mode === "trending") void updateDailyCards();
+}
+
+async function dailyFeedPapers(index, day, expected) {
+  const sameDay = rows => rows.filter(paper => paperPublicationDay(paper) === day);
+  const coverage = index?.feed_daily;
+  if (coverage?.file && coverage.start <= day && day <= coverage.end) {
+    try {
+      const rows = sameDay(await fetchPaperShard("data/" + coverage.file));
+      if (expected === null || rows.length === expected) return rows;
+    } catch (error) {
+      console.warn("Could not load daily paper counts", error);
+    }
+  }
+  const archive = getFeedCollection().getState();
+  if (archive.status === "ready") {
+    const rows = sameDay(archive.rows);
+    if (expected === null || rows.length === expected) return rows;
+  }
+  if (expected !== null) {
+    const preview = await loadPaperPreview("feed");
+    const rows = sameDay(preview || []);
+    if (rows.length === expected) return rows;
+  }
+  return null;
+}
+
+async function updateDailyCards() {
+  const day = beijingDateKey();
+  if (dailyCardWork?.day === day && dailyCardWork.signature === directionSignature) return;
+  const work = { day, signature: directionSignature };
+  const directions = directionSnapshot.directions;
+  dailyCardWork = work;
+
+  try {
+    const index = await loadPaperIndex();
+    if (dailyCardWork !== work) return;
+    const dates = index?.feed_stats?.recent_by_date;
+    const indexed = dates && typeof dates === "object" && !Array.isArray(dates) ? dates[day] ?? 0 : null;
+    const total = Number.isInteger(indexed) && indexed >= 0 ? indexed : null;
+    if (total === 0 || (total !== null && !directions.length)) {
+      dailyCards = { day, total, counts: Object.fromEntries(directions.map(({ id }) => [id, 0])) };
+      publishDashboard();
+      return;
+    }
+    if (total !== null) {
+      dailyCards = { day, total, counts: {} };
+      publishDashboard();
+    }
+    const rows = await dailyFeedPapers(index, day, total);
+    if (dailyCardWork !== work) return;
+    if (!rows) {
+      dailyCardWork = null;
+      return;
+    }
+    const counts = Object.fromEntries(directions.map(({ id, keywords }) => {
+      const matches = createDirectionMatcher(keywords);
+      return [id, rows.filter(matches).length];
+    }));
+    dailyCards = { day, total: total ?? rows.length, counts };
+    publishDashboard();
+  } catch (error) {
+    if (dailyCardWork === work) dailyCardWork = null;
+    console.warn("Could not update daily paper counts", error);
+  }
 }
 
 function updateTopicCounts() {
@@ -1160,6 +1235,7 @@ async function reload() {
   $("#personal-topic-navigation").hidden = !showDashboard;
   $("#paper-list").hidden = !showList;
   $("#deadlines-view").hidden = !isDeadlines;
+  personalTrends.setVisible(state.mode === "trending");
   researchDirections.showInView(!!collection);
   researchDirections.reportResults(collection ? { count: null, status: "loading" } : null);
   $("#paper-pagination").replaceChildren();
@@ -1186,6 +1262,7 @@ async function reload() {
 
     const index = showDashboard ? await loadPaperIndex() : null;
     if (!isCurrent()) return;
+    if (showDashboard) void updateDailyCards();
     const archiveStats = publishedArxivScope(index);
     if (archiveStats) defaultArxivTotal = archiveStats.total;
     const allScope = showDashboard && !selected && !filtered;
@@ -1227,6 +1304,7 @@ async function reload() {
           if (!state.year && status === "ready") {
             if (defaultArxivTotal === null) defaultArxivTotal = rows.length;
             updateTopicCounts();
+            void updateDailyCards();
           }
           if (!allScope || !archiveStats) {
             const metrics = summarizePaperScope(papers);
@@ -1830,6 +1908,14 @@ favExportMenu.addEventListener("click", (e) => {
 
 const authModal   = $("#auth-modal");
 const authBtnEl   = $("#btn-auth");
+const personalTrends = createResearchTrends({
+  root: $("#personal-ai-trends"),
+  content: $("#personal-ai-trend-reports"),
+  language: () => currentLang,
+});
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) personalTrends.revalidate();
+});
 const personalDashboard = createPersonalDashboard({
   navigation: $("#personal-topic-navigation"),
   cards: $("#personal-topic-cards"),

@@ -1,12 +1,45 @@
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from scripts.build_paper_indexes import PREVIEW_LIMIT, build_indexes
 
 
 class PaperIndexesTest(unittest.TestCase):
+    def test_daily_match_source_uses_archive_deduplication_and_keeps_matchable_text(self):
+        class FixedDateTime(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return datetime(2026, 12, 12, 16, 5, tzinfo=timezone.utc).astimezone(tz)
+
+        with TemporaryDirectory() as temp:
+            data = Path(temp)
+            (data / "papers_curated_manifest.json").write_text("{}", encoding="utf-8")
+            (data / "papers_2026.json").write_text(json.dumps([
+                {"id": "2612.12345v1", "published": "2026-12-13", "title": "Replaced"},
+                {"id": "arXiv:2612.12345v2", "published": "2026-12-13", "title": "Winner",
+                 "abstract_short": "Matchable excerpt", "abstract_excerpt": "Fallback"},
+                {"id": "2612.12346v1", "published": "2026-12-13", "title": "Moved"},
+                {"id": "2612.12346v2", "published": "2026-12-11", "title": "Outside window"},
+                {"id": "2612.12347", "published_at": "2026-12-14T09:30:00Z",
+                 "title": "Tomorrow", "abstract_excerpt": "Usable text"},
+            ]), encoding="utf-8")
+
+            with patch("scripts.build_paper_indexes.datetime", FixedDateTime):
+                index = build_indexes(data)
+
+            source = index["feed_daily"]
+            self.assertEqual((source["start"], source["end"]), ("2026-12-12", "2026-12-14"))
+            self.assertIn(source["file"], index["revisions"])
+            self.assertEqual(index["feed_stats"]["recent_by_date"]["2026-12-13"], 1)
+            self.assertEqual(json.loads((data / source["file"]).read_text()), [
+                {"published": "2026-12-13", "title": "Winner", "abstract": "Matchable excerpt"},
+                {"published": "2026-12-14", "title": "Tomorrow", "abstract": "Usable text"},
+            ])
+
     def test_shard_revisions_previews_and_unique_venue_counts(self):
         with TemporaryDirectory() as temp:
             root = Path(temp)

@@ -6,26 +6,22 @@ import {
 const TABLE = "user_research_directions";
 const FIELDS = "id,user_id,name,keywords,created_at,updated_at";
 
-async function requestDirections(ownerId, { method = "GET", id, values, signal, expectedUpdatedAt } = {}) {
+export async function requestSupabaseRows(url, { ownerId, method = "GET", values, signal } = {}) {
   signal?.throwIfAborted();
-  requireCurrentUser(ownerId);
-
-  const url = new URL(`${SUPABASE_URL}/rest/v1/${TABLE}`);
-  url.searchParams.set("select", FIELDS);
-  if (method !== "POST") url.searchParams.set("user_id", `eq.${ownerId}`);
-  if (id !== undefined) url.searchParams.set("id", `eq.${id}`);
-  if (expectedUpdatedAt !== undefined) url.searchParams.set("updated_at", `eq.${expectedUpdatedAt}`);
-  if (method === "GET") url.searchParams.set("order", "created_at.desc,id.desc");
-
+  const assertOwner = () => { if (ownerId) requireCurrentUser(ownerId); };
+  assertOwner();
   const headers = { apikey: SUPABASE_ANON_KEY };
   if (method !== "GET") headers.Prefer = "return=representation";
   if (values) headers["Content-Type"] = "application/json";
-  const body = values ? JSON.stringify({ name: values.name, keywords: values.keywords }) : undefined;
+  const body = values ? JSON.stringify(values) : undefined;
 
   const send = async rejectedToken => {
-    await getCurrentUserAccessToken(ownerId, rejectedToken);
+    let token = SUPABASE_ANON_KEY;
+    if (ownerId) {
+      await getCurrentUserAccessToken(ownerId, rejectedToken);
+      token = requireCurrentUser(ownerId).access_token;
+    }
     signal?.throwIfAborted();
-    const { access_token: token } = requireCurrentUser(ownerId);
     try {
       const response = await fetch(url, {
         method,
@@ -37,20 +33,20 @@ async function requestDirections(ownerId, { method = "GET", id, values, signal, 
       return { response, token };
     } catch (error) {
       if (signal?.aborted || error?.name === "AbortError") throw error;
-      requireCurrentUser(ownerId);
+      assertOwner();
       throw supabaseError(0, "NETWORK_ERROR", "Could not reach Supabase.");
     }
   };
 
   let { response, token } = await send();
-  if (response.status === 401) ({ response, token } = await send(token));
+  if (ownerId && response.status === 401) ({ response, token } = await send(token));
   signal?.throwIfAborted();
-  requireCurrentUser(ownerId);
+  assertOwner();
   if (!response.ok) {
     const error = await readSupabaseError(response);
     signal?.throwIfAborted();
-    requireCurrentUser(ownerId);
-    if (error.status === 401 && error.code === "PGRST301") clearRejectedUserSession(ownerId, token);
+    assertOwner();
+    if (ownerId && error.status === 401 && error.code === "PGRST301") clearRejectedUserSession(ownerId, token);
     throw error;
   }
 
@@ -59,8 +55,25 @@ async function requestDirections(ownerId, { method = "GET", id, values, signal, 
     return null;
   });
   signal?.throwIfAborted();
+  assertOwner();
+  if (!Array.isArray(rows)) {
+    throw supabaseError(502, "INVALID_RESPONSE", "Unexpected response from Supabase.");
+  }
+  return rows;
+}
+
+async function requestDirections(ownerId, { method = "GET", id, values, signal, expectedUpdatedAt } = {}) {
   requireCurrentUser(ownerId);
-  if (!Array.isArray(rows) || rows.some(row => row?.user_id !== ownerId)) {
+  const url = new URL(`${SUPABASE_URL}/rest/v1/${TABLE}`);
+  url.searchParams.set("select", FIELDS);
+  if (method !== "POST") url.searchParams.set("user_id", `eq.${ownerId}`);
+  if (id !== undefined) url.searchParams.set("id", `eq.${id}`);
+  if (expectedUpdatedAt !== undefined) url.searchParams.set("updated_at", `eq.${expectedUpdatedAt}`);
+  if (method === "GET") url.searchParams.set("order", "created_at.desc,id.desc");
+
+  const fields = values ? { name: values.name, keywords: values.keywords } : undefined;
+  const rows = await requestSupabaseRows(url, { ownerId, method, values: fields, signal });
+  if (rows.some(row => row?.user_id !== ownerId)) {
     throw supabaseError(502, "INVALID_RESPONSE", "Unexpected response from Supabase.");
   }
   return rows;

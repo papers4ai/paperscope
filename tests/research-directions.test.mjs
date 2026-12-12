@@ -22,8 +22,8 @@ globalThis.Option = class {
 };
 
 const { onAuthStateChange } = await import("../frontend/assets/js/supabase.js?v=20261212b");
-const { listResearchDirections, updateResearchDirection } = await import("../frontend/assets/js/research-directions-api.js?v=20261212b");
-const { createResearchDirections } = await import("../frontend/assets/js/research-directions.js?v=20261212b");
+const { listResearchDirections, updateResearchDirection } = await import("../frontend/assets/js/research-directions-api.js?v=20261212d");
+const { createResearchDirections } = await import("../frontend/assets/js/research-directions.js?v=20261212d");
 
 const ownerId = "00000000-0000-4000-8000-000000000001";
 const otherOwnerId = "00000000-0000-4000-8000-000000000002";
@@ -95,9 +95,9 @@ test("shared direction selection follows sidebar availability and reports commit
     onChange: snapshot => snapshots.push(snapshot),
     onSelect: () => reloads.push(snapshots.at(-1).selectedId),
   });
-  const empty = { directions: [], selectedId: null, canSelect: false, signedIn: false, loading: false };
+  const empty = { directions: [], selectedId: null, canSelect: false, signedIn: false, loading: false, ownerId: null, listStatus: "idle" };
   assert.deepEqual(snapshots[0], empty);
-  assert.deepEqual(snapshots.at(-1), { ...empty, signedIn: true, loading: true });
+  assert.deepEqual(snapshots.at(-1), { ...empty, signedIn: true, loading: true, ownerId, listStatus: "loading" });
   assert.equal(ui.selectDirection(opened.id), false);
   await setImmediate();
   const ready = ui.getSnapshot();

@@ -1,0 +1,42 @@
+name: Update Research Trend Analyses
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/update-research-trends.yml
+      - scripts/update_research_trends.py
+  schedule:
+    - cron: "25 12 * * *" # 20:25 Beijing time
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-research-trends
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - name: Publish public and private trend analyses
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          LLM_API_KEYS: ${{ secrets.LLM_API_KEYS }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
+          LLM_MODEL: ${{ secrets.LLM_MODEL }}
+        run: python -m scripts.update_research_trends

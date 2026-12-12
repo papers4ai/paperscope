@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { createPaperCollection } from "../frontend/assets/js/paper-loading.js";
-import { summarizePaperScope } from "../frontend/assets/js/personal-dashboard.js";
+import { beijingDateKey, paperPublicationDay, summarizePaperScope } from "../frontend/assets/js/personal-dashboard.js";
 
 test("a completed recent shard is shown while its neighbour is still pending", async () => {
   let finishSlow;
@@ -46,7 +46,7 @@ test("partial collections retry only failed shards", async () => {
   assert.deepEqual(requests, ["recent", "older", "older"]);
 });
 
-function openPersonalFeed({ preview, archiveRows, publishedStats }) {
+function openPersonalFeed({ preview, archiveRows, publishedStats, dailyFeed }) {
   const app = readFileSync(new URL("../frontend/assets/js/app.js", import.meta.url), "utf8");
   const loader = app.slice(app.indexOf("let paperViewGeneration = 0;"), app.indexOf("// ========== CCF Deadlines"));
   const elements = new Map();
@@ -64,6 +64,7 @@ function openPersonalFeed({ preview, archiveRows, publishedStats }) {
   };
   const results = [];
   const updates = [];
+  const dailyRequests = [];
   let selected = null;
   const directions = [{ id: "robotics", name: "Robotics", keywords: ["robot"] }];
   const box = {
@@ -73,9 +74,15 @@ function openPersonalFeed({ preview, archiveRows, publishedStats }) {
     currentLang: "en",
     researchDirections: { showInView() {}, reportResults() {}, hasSelection: () => selected !== null },
     personalDashboard: { setDirections() {}, update: view => updates.push(view) },
+    personalTrends: { setDirections() {}, setVisible() {} },
     createDirectionMatcher: keywords => row => keywords.some(keyword => row.title?.includes(keyword)),
     paperPreviewCache: new Map([["feed", preview]]), loadPaperPreview: async () => preview,
-    loadPaperIndex: async () => publishedStats && { feed_stats: publishedStats },
+    loadPaperIndex: async () => publishedStats && {
+      feed_stats: publishedStats,
+      feed_daily: dailyFeed && { file: "daily.json", start: "2026-12-11", end: "2026-12-13" },
+    },
+    fetchPaperShard: async path => { dailyRequests.push(path); return dailyFeed; },
+    beijingDateKey: () => beijingDateKey("2026-12-12T09:00:00Z"), paperPublicationDay,
     stopDdlTicker() {}, stopDdlRefresh() {}, removeLoadingMoreBanner() {}, showLoadingMoreBanner() {},
     applyFeedFilters: rows => selected ? rows.filter(row => row.title?.includes("robot")) : rows,
     render: rows => results.push(rows.map(row => row.id)), summarizePaperScope, setTimeout, esc: String,
@@ -86,7 +93,7 @@ function openPersonalFeed({ preview, archiveRows, publishedStats }) {
     box.setDashboardDirections({ directions, selectedId: selected });
     return box.reload();
   }
-  return { box, select, archive, results, updates, element };
+  return { box, select, archive, results, updates, dailyRequests, element };
 }
 
 test("paper list opens the preview and waits for an archive action", async () => {
@@ -107,6 +114,28 @@ test("paper list opens the preview and waits for an archive action", async () =>
   assert.equal(archive.loads, 1);
   assert.deepEqual(results, [["recent"], ["old"], ["old"]]);
   assert.equal(element("#paper-preview").hidden, true);
+});
+
+test("today's topic badges use complete compact data without opening the archive", async () => {
+  const papers = [
+    { title: "robot motion", published: "2026-12-12" },
+    { title: "text analysis", published: "2026-12-12" },
+    { title: "robot sensing", published: "2026-12-11" },
+  ];
+  for (const complete of [true, false]) {
+    const { select, archive, updates, dailyRequests } = openPersonalFeed({
+      preview: [{ id: "recent", published: "2026-12-12" }],
+      archiveRows: [],
+      publishedStats: { total: 55, years: [{ year: 2026, count: 55 }], recent_by_date: { "2026-12-12": 2 } },
+      dailyFeed: complete ? papers : papers.slice(0, 1),
+    });
+    await select(null);
+    await new Promise(setImmediate);
+    assert.equal(archive.loads, 0);
+    assert.deepEqual(dailyRequests, ["data/daily.json"]);
+    assert.equal(updates.at(-1).allToday, 2);
+    assert.equal(updates.at(-1).todayCounts.robotics, complete ? 1 : undefined);
+  }
 });
 
 test("choosing a topic updates paper results and scope statistics together", async () => {

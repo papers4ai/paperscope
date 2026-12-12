@@ -4,6 +4,9 @@ const COPY = {
     total: "Papers",
     recent7: "Last 7 days",
     recent30: "Last 30 days",
+    today: "Today",
+    todayDescription: "Papers published today (Beijing date)",
+    todayUnavailable: "Today's publication count is unavailable",
     directionsLoading: "Loading your directions…",
     loading: "Loading papers…",
     loadingWithMetrics: "Loading more papers. Counts are based on papers loaded so far.",
@@ -18,6 +21,9 @@ const COPY = {
     total: "论文数",
     recent7: "近 7 天",
     recent30: "近 30 天",
+    today: "今日",
+    todayDescription: "今日发表的论文（北京时间）",
+    todayUnavailable: "暂无今日发表量",
     directionsLoading: "正在加载你的研究方向…",
     loading: "正在加载论文…",
     loadingWithMetrics: "正在加载更多论文，统计基于已加载的论文。",
@@ -32,6 +38,16 @@ const COPY = {
 const DAY = 86_400_000;
 const ARXIV_ID = /^(\d{4}\.\d{4,5}|[a-z-]+(?:\.[a-z-]+)?\/\d{7})(?:v(\d+))?$/i;
 const METRICS = ["total", "recent7", "recent30"];
+const BEIJING_DATE = new Intl.DateTimeFormat("en", {
+  timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit",
+});
+
+export function beijingDateKey(now = Date.now()) {
+  const date = new Date(now);
+  if (!Number.isFinite(date.getTime())) return "";
+  const parts = Object.fromEntries(BEIJING_DATE.formatToParts(date).map(({ type, value }) => [type, value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
 
 function paperIdentity(id) {
   if (typeof id !== "string" || !id.trim()) return { key: Symbol(), version: 0 };
@@ -55,7 +71,12 @@ function publicationDate(value) {
   if (!Number.isFinite(time) || !Number.isFinite(day.getTime()) || day.toISOString().slice(0, 10) !== prefix) {
     return null;
   }
-  return { time, year: Number(prefix.slice(0, 4)) };
+  return { time, day: prefix, year: Number(prefix.slice(0, 4)) };
+}
+
+export function paperPublicationDay(paper) {
+  // The sharded index groups publications by their stored calendar date.
+  return (publicationDate(paper?.published) ?? publicationDate(paper?.published_at))?.day;
 }
 
 function validYear(value) {
@@ -118,7 +139,9 @@ export function createPersonalDashboard({
   let canSelect = false;
   let loading = false;
   let allTotal = null;
+  let allToday = null;
   let counts = {};
+  let todayCounts = {};
   let scope = { status: "loading", metrics: null };
   let controls = [];
 
@@ -137,6 +160,9 @@ export function createPersonalDashboard({
     controls = [null, ...directions.map(({ id }) => id)].map(id => {
       const tab = button("domain-tab personal-topic-tab");
       const card = stat(button("stat-card personal-topic-card"));
+      card.daily = create("span", "personal-topic-daily");
+      card.keywords = create("span", "personal-topic-keywords");
+      card.element.append(card.daily, card.keywords);
       for (const control of [tab, card.element]) {
         control.dataset.directionId = id ?? "";
         control.addEventListener("click", () => {
@@ -187,12 +213,27 @@ export function createPersonalDashboard({
     directionStatus.hidden = !signedIn || !loading;
     directionStatus.textContent = directionStatus.hidden ? "" : strings.directionsLoading;
     controls.forEach(({ id, tab, card }, index) => {
-      const label = id === null ? strings.all : directions[index - 1].name;
+      const direction = id === null ? null : directions[index - 1];
+      const label = direction?.name ?? strings.all;
       const selected = id === selectedId;
       const count = id === null ? allTotal : (Object.hasOwn(counts, id) ? counts[id] : null);
+      const today = id === null ? allToday : (Object.hasOwn(todayCounts, id) ? todayCounts[id] : null);
       tab.textContent = label;
       card.label.textContent = label;
       card.value.textContent = format(count);
+      const knownToday = isCount(today);
+      card.daily.textContent = `${strings.today} ${knownToday ? "+" : ""}${format(today)}`;
+      card.daily.title = knownToday ? strings.todayDescription : strings.todayUnavailable;
+      card.daily.classList.toggle("has-increase", today > 0);
+      card.keywords.hidden = !direction?.keywords.length;
+      if (card.terms !== direction?.terms) {
+        card.terms = direction?.terms;
+        card.keywords.replaceChildren(...(direction?.keywords ?? []).map(keyword => {
+          const tag = create("span", "personal-topic-keyword");
+          tag.textContent = keyword;
+          return tag;
+        }));
+      }
       for (const control of [tab, card.element]) {
         control.disabled = id !== null && (!canSelect || loading);
         control.classList.toggle("active", selected);
@@ -221,7 +262,10 @@ export function createPersonalDashboard({
                     signedIn: authenticated, loading: pending }) {
       const visible = authenticated ? next
         .filter(direction => typeof direction?.id === "string" && direction.id && typeof direction.name === "string")
-        .map(({ id, name, keywords }) => ({ id, name, terms: JSON.stringify(keywords ?? []) })) : [];
+        .map(({ id, name, keywords }) => {
+          const savedKeywords = Array.isArray(keywords) ? keywords : [];
+          return { id, name, keywords: savedKeywords, terms: JSON.stringify(savedKeywords) };
+        }) : [];
       const target = visible.find(({ id }) => id === nextId) ?? null;
       const former = directions.find(({ id }) => id === selectedId);
       if ((target?.id ?? null) !== selectedId || former?.name !== target?.name || former?.terms !== target?.terms) {
@@ -231,7 +275,10 @@ export function createPersonalDashboard({
         || visible.some(({ id }, index) => directions[index].id !== id);
       const changed = rebuild || visible.some(({ name, terms }, index) =>
         name !== directions[index].name || terms !== directions[index].terms);
-      if (changed || !authenticated) counts = {};
+      if (changed || !authenticated) {
+        counts = {};
+        todayCounts = {};
+      }
       directions = visible;
       selectedId = target?.id ?? null;
       signedIn = authenticated;
@@ -241,10 +288,13 @@ export function createPersonalDashboard({
       render();
     },
 
-    update({ scopeLabel, metrics: nextMetrics, status, allTotal: total, counts: nextCounts }) {
+    update({ scopeLabel, metrics: nextMetrics, status, allTotal: total, counts: nextCounts,
+             allToday: today, todayCounts: nextTodayCounts }) {
       scope = { scopeLabel, metrics: nextMetrics, status };
       counts = signedIn ? nextCounts ?? {} : {};
+      todayCounts = signedIn ? nextTodayCounts ?? {} : {};
       if (total !== undefined) allTotal = total;
+      if (today !== undefined) allToday = today;
       render();
     },
   };

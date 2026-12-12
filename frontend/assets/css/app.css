@@ -333,6 +333,7 @@ body.mode-curated .feed-only { display: none; }
   -webkit-backdrop-filter: blur(12px);
 }
 .personal-topic-card {
+  display: flex; flex-direction: column; align-items: flex-start;
   cursor: pointer; transition: border-color .18s, background-color .18s, box-shadow .18s;
 }
 .personal-topic-card:hover:not(:disabled):not([aria-pressed="true"]) {
@@ -343,6 +344,24 @@ body.mode-curated .feed-only { display: none; }
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 12%, var(--card-bg));
 }
+.personal-topic-daily, .personal-topic-keyword {
+  max-width: 100%; padding: .16rem .45rem;
+  border: 1px solid var(--surface-border); border-radius: .5rem;
+  background: var(--surface-bg); color: var(--text-secondary);
+  font-size: .7rem; line-height: 1.35;
+}
+.personal-topic-daily {
+  margin-top: .45rem; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.personal-topic-daily.has-increase {
+  border-color: rgba(34,197,94,.36); background: rgba(34,197,94,.12); color: #86efac;
+}
+:root[data-theme="light"] .personal-topic-daily.has-increase { color: #166534; }
+.personal-topic-keywords {
+  display: flex; flex-wrap: wrap; gap: .3rem;
+  width: 100%; margin-top: .55rem;
+}
+.personal-topic-keywords[hidden] { display: none; }
 .stat-value {
   display: block;
   font-size: 1.95rem; font-weight: 800; line-height: 1; letter-spacing: -.04em;
@@ -367,6 +386,34 @@ body.mode-curated .feed-only { display: none; }
 }
 .personal-trend-fill { height: 100%; background: var(--accent); border-radius: inherit; }
 .personal-trend-count { text-align: right; }
+
+.personal-ai-trends:not([hidden]), .trend-reports { display: grid; gap: 12px; }
+.trend-report {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--card-bg);
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+.trend-report h3 { margin: 0; font-size: 1rem; color: var(--text); }
+.trend-report p { margin: .5rem 0 0; }
+.trend-report-meta, .trend-report-status, .trend-report-source-date {
+  color: var(--text-secondary); font-size: .84rem;
+}
+.trend-report-status { margin: 0; }
+.trend-report-periods { font-size: .88rem; font-weight: 600; }
+.trend-report ul { margin: .5rem 0 0; padding-inline-start: 1.3rem; }
+.trend-report li + li { margin-top: .3rem; }
+.trend-report-sources { margin-top: .7rem; font-size: .88rem; }
+.trend-report-sources summary { width: fit-content; color: var(--text-secondary); cursor: pointer; }
+.trend-report-source-date { margin-inline-start: .5rem; }
+.trend-report-sources a { color: var(--accent); text-decoration: underline; }
+.trend-report-retry {
+  justify-self: start; padding: .35rem .7rem; color: var(--text); font: inherit; cursor: pointer;
+  border: 1px solid var(--border); border-radius: 8px; background: var(--surface-bg);
+}
 
 .charts-section { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .chart-panel {

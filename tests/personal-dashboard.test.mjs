@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createPersonalDashboard, summarizePaperScope } from "../frontend/assets/js/personal-dashboard.js";
+import {
+  beijingDateKey, createPersonalDashboard, paperPublicationDay, summarizePaperScope,
+} from "../frontend/assets/js/personal-dashboard.js";
 
 class Element extends EventTarget {
   constructor(ownerDocument, tagName) {
@@ -106,6 +108,38 @@ test("the All control is always present and the private pill and card select the
   assert.equal(privatePill.classList.contains("active"), true);
   assert.equal(cards.children[0].getAttribute("aria-pressed"), "false");
   assert.deepEqual(statValues(cards), ["120", "—", "—"]);
+});
+
+test("the daily badges distinguish known zero from unavailable counts and display private tags as text", () => {
+  assert.equal(beijingDateKey("2026-12-12T15:59:59Z"), "2026-12-12");
+  assert.equal(beijingDateKey("2026-12-12T16:00:00Z"), "2026-12-13");
+  assert.equal(paperPublicationDay({ published: "2026-12-12" }), "2026-12-12");
+  assert.equal(paperPublicationDay({ published: "2026-02-30" }), undefined);
+  assert.equal(paperPublicationDay({ published_at: "2026-12-12T18:00:00Z" }), "2026-12-12");
+
+  const { dashboard, cards, changeLanguage } = mount();
+  const markupKeyword = "<img src=x onerror=alert(1)>";
+  dashboard.setDirections({
+    ...readyDirections, directions: [{ ...topic, keywords: [markupKeyword, "MRI"] }, otherTopic],
+  });
+  const [all, mine, other] = cards.children;
+  assert.equal(all.children[2].textContent, "Today —");
+  assert.equal(all.children[3].hidden, true);
+  assert.deepEqual(mine.children[3].children.map(tag => tag.textContent), [markupKeyword, "MRI"]);
+
+  dashboard.update({ status: "partial", allToday: 3400, todayCounts: { [topic.id]: 0 } });
+  assert.equal(all.children[2].textContent, "Today +3,400");
+  assert.equal(all.children[2].classList.contains("has-increase"), true);
+  assert.equal(mine.children[2].textContent, "Today +0");
+  assert.equal(mine.children[2].classList.contains("has-increase"), false);
+  assert.equal(other.children[2].textContent, "Today —");
+
+  changeLanguage("zh");
+  dashboard.update({ status: "ready", todayCounts: { [topic.id]: 2 } });
+  assert.equal(mine.children[2].textContent, "今日 +2");
+  dashboard.setDirections({ ...readyDirections, signedIn: false });
+  assert.equal(cards.children.length, 1);
+  assert.equal(cards.children[0].children[2].textContent, "今日 +3,400");
 });
 
 test("renders provisional scoped statistics and the year chart without reinstalling controls", () => {

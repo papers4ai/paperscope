@@ -431,7 +431,13 @@ SUPABASE_ANON_KEY=your_anon_key
 
 速览和趋势页的论文总数、近 7 天、近 30 天及各年发表量跟随当前选择和筛选条件更新。历史数据分批加载，界面会标明仍在加载或部分数据不可用。精选页保留按期刊、会议筛选，私人方向可与这些筛选条件叠加。后台分类用于数据采集和分片。
 
+个人方向卡片显示保存的关键词标签。「今日 +N」按北京时间统计当天发表且已收录的论文。
+
+趋势页为每个个人方向生成一份 AI 分析。点击方向可单独查看，没有个人方向时显示本站收录的全部 arXiv 论文分析。分析对比最近两个完整的 30 天周期，并附参考论文。后台只向模型发送公开论文样本和统计量，个人方向的名称和关键词用于站内筛选。
+
 更新已有部署时，在项目对应的 Supabase 数据库先执行 [迁移 004](backend/db/migrations/004_add_user_research_directions.sql)，再发布前端。新数据库可以直接使用 [完整 schema](backend/db/schema.sql)。`Check Paperscope` 工作流在独立 PostgreSQL 实例验证匿名和两个账号的访问权限。
+
+开通 AI 趋势分析还需在发布前执行 [迁移 005](backend/db/migrations/005_add_research_trend_analyses.sql)。`Update Research Trend Analyses` 会在趋势任务代码发布到 `main` 时启动，随后每天自动更新，也可在 GitHub Actions 手动运行。任务沿用 `SUPABASE_URL`、`SUPABASE_SERVICE_KEY` 和现有 LLM Secrets。新增或修改的方向会在下一次任务运行时生成报告。
 
 本地预览在 `localhost` 或 `127.0.0.1` 使用 `frontend/data/config.local.json` 中的测试库设置。填入独立 Supabase 项目的地址和公开 anon key，并应用迁移 004。该文件已纳入 Git 忽略规则。
 

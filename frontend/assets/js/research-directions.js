@@ -1,6 +1,6 @@
 import {
   listResearchDirections, createResearchDirection, updateResearchDirection, deleteResearchDirection,
-} from "./research-directions-api.js?v=20261212b";
+} from "./research-directions-api.js?v=20261212d";
 
 function normalizeKeyword(value) {
   return String(value ?? "").normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
@@ -106,6 +106,8 @@ export function createResearchDirections({ root, results, language, onSignIn, on
       canSelect: canSelectDirection(),
       signedIn: !!owner,
       loading: listState === "loading",
+      ownerId: owner,
+      listStatus: listState,
     };
   }
 

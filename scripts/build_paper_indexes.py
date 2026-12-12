@@ -7,6 +7,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import re
+from zoneinfo import ZoneInfo
 
 PREVIEW_LIMIT = 60
 CURATED_DOMAINS = ("world_model", "physical_ai", "medical_ai")
@@ -23,15 +24,19 @@ def publication_key(paper):
     return str(paper.get("published") or paper.get("published_at") or ""), paper["id"]
 
 
+def publication_day(published):
+    try:
+        return date.fromisoformat(published[:10])
+    except ValueError:
+        return None
+
+
 def paper_stats(papers_by_id):
     cutoff = datetime.now(timezone.utc).date() - timedelta(days=45)
     years = Counter()
     daily = Counter()
     for _, published, year in papers_by_id.values():
-        try:
-            published_day = date.fromisoformat(published[:10])
-        except ValueError:
-            published_day = None
+        published_day = publication_day(published)
         if published_day:
             year = published_day.year
             if published_day >= cutoff:
@@ -88,6 +93,10 @@ def build_indexes(data_dir, output_dir=None):
 
     previews = defaultdict(list)
     feed_metadata = {}
+    feed_daily = {}
+    today = datetime.now(ZoneInfo("Asia/Shanghai")).date()
+    daily_start = (today - timedelta(days=1)).isoformat()
+    daily_end = (today + timedelta(days=1)).isoformat()
     for path in feed_paths:
         index["feed"][path.stem[-4:]] = path.name
         papers = read_shard(path)
@@ -101,7 +110,21 @@ def build_indexes(data_dir, output_dir=None):
                 previous = feed_metadata.get(paper_id)
                 if previous is None or priority > previous[0]:
                     feed_metadata[paper_id] = (priority, published, paper.get("year"))
+                    day = published[:10]
+                    if daily_start <= day <= daily_end and publication_day(published):
+                        abstract = paper.get("abstract") or paper.get("abstract_short") or paper.get("abstract_excerpt")
+                        feed_daily[paper_id] = {
+                            "published": day,
+                            "title": paper.get("title") or "",
+                            "abstract": abstract or "",
+                        }
+                    else:
+                        feed_daily.pop(paper_id, None)
     index["feed_stats"] = paper_stats(feed_metadata)
+    daily_path = output_dir / "papers_preview_feed_daily.json"
+    write_json(daily_path, list(feed_daily.values()))
+    index["feed_daily"] = {"file": daily_path.name, "start": daily_start, "end": daily_end}
+    index["revisions"][daily_path.name] = sha256(daily_path.read_bytes()).hexdigest()[:16]
 
     all_venues_by_paper = {}
     for domain in CURATED_DOMAINS:
