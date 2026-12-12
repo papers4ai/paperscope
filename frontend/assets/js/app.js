@@ -3,10 +3,10 @@ import { getPaper,
          onAuthStateChange, handleOAuthCallback, getStoredSession } from "./supabase.js?v=20261212b";
 import { S2_PAPER_API } from "./config.js?v=20261212b";
 import { createDirectionMatcher, createResearchDirections } from "./research-directions.js?v=20261212g";
-import { beijingDateKey, createPersonalDashboard, paperPublicationDay, summarizePaperScope } from "./personal-dashboard.js?v=20261212i";
+import { beijingDateKey, createPersonalDashboard, paperPublicationDay, summarizePaperScope } from "./personal-dashboard.js?v=20261212j";
 import { createPaperCollection, createPaperShardFetcher } from "./paper-loading.js?v=20261212b";
 import { createResearchTrends } from "./research-trends.js?v=20261212g";
-import { createResearchMemberships } from "./research-memberships.js?v=20261212g";
+import { createResearchMemberships } from "./research-memberships.js?v=20261212j";
 
 const state = {
   mode: "feed",
@@ -1054,6 +1054,7 @@ function applyFeedFilters(papers, semantic = selectedSemanticMembership()) {
 // ========== 研究方向统计与论文加载 ==========
 let paperViewGeneration = 0;
 let activePaperCollection;
+let visibleSemanticView;
 const openedHistory = new Set();
 let directionSnapshot = { directions: [], selectedId: null };
 let directionSignature = "";
@@ -1258,7 +1259,10 @@ $("#paper-load-history").addEventListener("click", () => {
 });
 
 async function reload({ preservePage = false } = {}) {
-  if (!preservePage) paperPage = 0;
+  if (!preservePage) {
+    paperPage = 0;
+    visibleSemanticView = undefined;
+  }
   const generation = ++paperViewGeneration;
   const isCurrent = () => generation === paperViewGeneration;
   const isDeadlines = state.mode === "deadlines";
@@ -1295,12 +1299,29 @@ async function reload({ preservePage = false } = {}) {
     const classificationStatus = semantic?.status === "error" ? "classificationError"
       : semantic?.status === "ready" ? "ready" : backfilling ? "backfilling" : "classifying";
     const filtered = hasPaperFilters();
+    const filter = showDashboard ? applyFeedFilters : applyCuratedFilters;
+    const direction = directionSnapshot.directions.find(row => row.id === directionSnapshot.selectedId);
+    const semanticView = showList && semantic?.data
+      ? JSON.stringify([directionSnapshot.ownerId, direction?.id, direction?.updated_at, state]) : undefined;
+    const sameView = preservePage && semanticView && semanticView === visibleSemanticView;
+    let confirmed = sameView ? filter(_paperListFull, semantic) : [];
+
+    function renderSemanticPapers(papers, status) {
+      const unchanged = visibleSemanticView === semanticView
+        && (papers.length || paperLoadStatus === status) && papers.length === _paperListFull.length
+        && papers.every((paper, index) => paper === _paperListFull[index]);
+      paperLoadStatus = status;
+      if (!unchanged) render(papers);
+      visibleSemanticView = semanticView;
+    }
+
     if (showDashboard && !preservePage) setDashboardScope(null, "loading", filtered);
     if (showList && !preservePage) {
       _paperListFull = [];
       const label = currentLang === "zh" ? "正在加载论文…" : "Loading papers…";
       $("#paper-list").innerHTML = `<div class="loading">${label}</div>`;
     }
+    if (sameView) renderSemanticPapers(confirmed, semantic.status === "partial" ? "classifying" : "loading");
     if (!collection) return;
 
     const index = showDashboard ? await loadPaperIndex() : null;
@@ -1310,7 +1331,8 @@ async function reload({ preservePage = false } = {}) {
     if (archiveStats) defaultArxivTotal = archiveStats.total;
     if (semantic) {
       if (showDashboard) {
-        setDashboardScope(!filtered ? semantic.data : null, classificationStatus, filtered);
+        const metrics = !filtered ? semantic.data : sameView ? summarizePaperScope(confirmed) : null;
+        setDashboardScope(metrics, classificationStatus, filtered);
       }
       if (!semantic.data || semantic.data.total === 0 || (!showList && !filtered)) {
         researchDirections.reportResults({
@@ -1322,10 +1344,12 @@ async function reload({ preservePage = false } = {}) {
         });
         if (showList) {
           if (!semantic.data) {
+            _paperListFull = [];
+            visibleSemanticView = undefined;
             $("#paper-list").replaceChildren();
+            $("#paper-pagination").replaceChildren();
           } else {
-            paperLoadStatus = backfilling ? "classifying" : classificationStatus;
-            render([]);
+            renderSemanticPapers([], semantic.status === "partial" ? "classifying" : classificationStatus);
           }
         }
         return;
@@ -1340,25 +1364,26 @@ async function reload({ preservePage = false } = {}) {
       }
     }
 
-    const filter = showDashboard ? applyFeedFilters : applyCuratedFilters;
     const previewKey = showDashboard ? "feed" : "curated:all";
     const needsHistory = selected || filtered || !showList || openedHistory.has(state.mode) ||
       state.sortBy !== "published_at";
-    let preview = needsHistory ? paperPreviewCache.get(previewKey) : await loadPaperPreview(previewKey);
+    const preview = needsHistory ? paperPreviewCache.get(previewKey) : await loadPaperPreview(previewKey);
     if (!isCurrent()) return;
     if (semantic?.data && state.mode === "feed") {
       const recent = await loadPaperPreview("feed:recent");
       if (!isCurrent()) return;
-      const matchedRecent = recent?.filter(semantic.matches) ?? [];
-      const allMatchesInPreview = matchedRecent.length === semantic.data.total;
-      if (matchedRecent.length) preview = matchedRecent;
-      if (allMatchesInPreview) {
-        const matching = filter(matchedRecent, semantic);
-        paperLoadStatus = semantic.status === "ready" ? "ready" : "classifying";
-        render(matching);
+      confirmed = _dedupeById([...(recent || preview || []).filter(semantic.matches), ...confirmed]);
+      const complete = confirmed.length === semantic.data.total;
+      if (confirmed.length || complete) {
+        const matching = filter(confirmed, semantic);
+        const listStatus = semantic.status === "partial" ? "classifying" : complete ? "ready" : "loading";
+        renderSemanticPapers(matching, listStatus);
         if (filtered) setDashboardScope(summarizePaperScope(matching), classificationStatus, true);
-        researchDirections.reportResults({ count: matching.length, status: semantic.status, semantic: true, backfilling });
-        return;
+        researchDirections.reportResults({
+          count: matching.length, status: complete || semantic.status === "partial" ? semantic.status : "loading",
+          semantic: complete || semantic.status === "partial", backfilling,
+        });
+        if (complete) return;
       }
     }
     if (preview?.length && !needsHistory) {
@@ -1382,9 +1407,17 @@ async function reload({ preservePage = false } = {}) {
       if (rows !== lastRows || status !== lastStatus) {
         lastRows = rows;
         lastStatus = status;
-        paperLoadStatus = status === "ready" && semantic?.status === "partial" ? "classifying" : status;
-        const papers = filter(rows.length || status !== "loading" ? rows : preview || [], semantic);
-        if (showList) render(papers);
+        const candidates = semantic && confirmed.length
+          ? _dedupeById([...rows, ...confirmed]) : rows.length || status !== "loading" ? rows : preview || [];
+        const papers = filter(candidates, semantic);
+        const listStatus = status !== "partial" && semantic?.status === "partial" ? "classifying" : status;
+        if (showList) {
+          if (semantic) renderSemanticPapers(papers, listStatus);
+          else {
+            paperLoadStatus = listStatus;
+            render(papers);
+          }
+        }
         if (showDashboard) {
           if (!state.year && viewCollection === collection && status === "ready") {
             if (defaultArxivTotal === null) defaultArxivTotal = rows.length;
@@ -1392,7 +1425,7 @@ async function reload({ preservePage = false } = {}) {
             void updateDailyCards();
           }
           if (semantic) {
-            if (filtered) setDashboardScope(summarizePaperScope(papers), status === "ready" ? classificationStatus : status, true);
+            if (filtered) setDashboardScope(summarizePaperScope(papers), status === "partial" ? status : classificationStatus, true);
           } else if (!allScope || !archiveStats) {
             const metrics = summarizePaperScope(papers);
             if (status === "ready" && !filtered && directionSnapshot.selectedId) {
@@ -1403,10 +1436,12 @@ async function reload({ preservePage = false } = {}) {
             publishDashboard();
           }
         }
+        const showClassification = semantic && status !== "partial" &&
+          (status === "ready" || semantic.status === "partial");
         researchDirections.reportResults({
           count: papers.length,
-          status: semantic && status === "ready" ? semantic.status : status,
-          semantic: !!semantic && status !== "partial",
+          status: showClassification ? semantic.status : status,
+          semantic: !!showClassification,
           curated: state.mode === "curated",
           backfilling,
         });

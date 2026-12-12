@@ -46,7 +46,7 @@ test("partial collections retry only failed shards", async () => {
   assert.deepEqual(requests, ["recent", "older", "older"]);
 });
 
-function openPersonalFeed({ preview, recentPreview, archiveRows, publishedStats, dailyFeed, membership }) {
+function openPersonalFeed({ preview, recentPreview, archiveRows, publishedStats, dailyFeed, membership, archive: suppliedArchive }) {
   const app = readFileSync(new URL("../frontend/assets/js/app.js", import.meta.url), "utf8");
   const loader = app.slice(app.indexOf("let paperViewGeneration = 0;"), app.indexOf("// ========== CCF Deadlines"));
   const elements = new Map();
@@ -54,7 +54,7 @@ function openPersonalFeed({ preview, recentPreview, archiveRows, publishedStats,
     if (!elements.has(id)) elements.set(id, Object.assign(new EventTarget(), { replaceChildren() {} }));
     return elements.get(id);
   };
-  const archive = {
+  const archive = suppliedArchive ?? {
     loads: 0,
     async load(onUpdate) {
       this.loads++;
@@ -65,6 +65,7 @@ function openPersonalFeed({ preview, recentPreview, archiveRows, publishedStats,
   const results = [];
   const updates = [];
   const dailyRequests = [];
+  const reports = [];
   let selected = null;
   const directions = [{ id: "robotics", name: "Robotics", keywords: ["robot"], semantic_enabled: !!membership }];
   const box = {
@@ -72,7 +73,9 @@ function openPersonalFeed({ preview, recentPreview, archiveRows, publishedStats,
       paperType: [], sortBy: "published_at" },
     document: { body: { classList: { remove() {}, add() {} } } }, paperPage: 0, paperLoadStatus: "ready", _paperListFull: [],
     currentLang: "en",
-    researchDirections: { showInView() {}, reportResults() {}, hasSelection: () => selected !== null },
+    researchDirections: {
+      showInView() {}, reportResults: report => reports.push(report), hasSelection: () => selected !== null,
+    },
     personalDashboard: { setDirections() {}, update: view => updates.push(view) },
     personalTrends: { setDirections() {}, setVisible() {} },
     researchMemberships: { setDirections() {}, get: id => id === "robotics" ? membership ?? null : null },
@@ -88,7 +91,12 @@ function openPersonalFeed({ preview, recentPreview, archiveRows, publishedStats,
     stopDdlTicker() {}, stopDdlRefresh() {}, removeLoadingMoreBanner() {}, showLoadingMoreBanner() {},
     applyFeedFilters: (rows, semantic) => selected
       ? rows.filter(semantic ? semantic.matches : row => row.title?.includes("robot")) : rows,
-    render: rows => results.push(rows.map(row => row.id)), summarizePaperScope, setTimeout, esc: String,
+    _dedupeById: rows => [...new Map(rows.map(row => [row.id, row])).values()],
+    render: rows => {
+      box._paperListFull = Array.from(rows);
+      results.push(box._paperListFull.map(row => row.id));
+    },
+    summarizePaperScope, setTimeout, esc: String,
   };
   runInNewContext(loader, box);
   function select(id) {
@@ -96,7 +104,7 @@ function openPersonalFeed({ preview, recentPreview, archiveRows, publishedStats,
     box.setDashboardDirections({ directions, selectedId: selected });
     return box.reload();
   }
-  return { box, select, archive, results, updates, dailyRequests, element };
+  return { box, select, archive, results, updates, dailyRequests, reports, element };
 }
 
 test("paper list opens the preview and waits for an archive action", async () => {
@@ -167,6 +175,51 @@ test("confirmed recent matches appear before the archive is needed", async () =>
   assert.equal(archive.loads, 1);
   assert.deepEqual(results.at(-1), ["accepted", "older"]);
   assert.equal(box.paperPage, 1);
+});
+
+test("same-view backfill keeps confirmed matches through a delayed failed archive update", async () => {
+  const recent = { id: "recent-match", published: "2026-12-12" };
+  const older = { id: "kept-history", published: "2026-01-03" };
+  const removed = { id: "removed-match", published: "2026-01-02" };
+  const unrelated = { id: "unrelated", published: "2025-01-01" };
+  const rows = [recent, older, removed];
+  let accepted = new Set(rows.map(row => row.id));
+  const membership = {
+    status: "partial", matches: row => accepted.has(row.id),
+    data: { total: 3, priority_complete: true, years: [{ year: 2026, count: 3 }] },
+  };
+  const delayed = Promise.withResolvers();
+  let state = { status: "ready", rows };
+  const archive = {
+    load(update) {
+      update(state);
+      return state.status === "loading" ? delayed.promise : Promise.resolve();
+    },
+    getState: () => state,
+  };
+  const { select, box, results, reports } = openPersonalFeed({
+    preview: [], membership, recentPreview: [recent], archive,
+    publishedStats: { total: 4, years: [{ year: 2026, count: 3 }, { year: 2025, count: 1 }] },
+  });
+  await select("robotics");
+  assert.deepEqual(results[0], [recent.id]);
+  assert.deepEqual(results.at(-1), rows.map(row => row.id));
+
+  const rendered = results.length;
+  accepted = new Set([recent.id, older.id, "still-loading"]);
+  state = { status: "loading", rows: [unrelated] };
+  const refresh = box.reload({ preservePage: true });
+  await new Promise(setImmediate);
+  assert.deepEqual(results.slice(rendered), [[recent.id, older.id]]);
+  assert.equal(reports.at(-1).backfilling, true);
+  assert.equal(reports.at(-1).semantic, true);
+
+  state = { status: "partial", rows: [unrelated] };
+  delayed.resolve();
+  await refresh;
+  assert.deepEqual(results.at(-1), [recent.id, older.id]);
+  assert.equal(reports.at(-1).status, "partial");
+  assert.equal(reports.at(-1).semantic, false);
 });
 
 test("today's topic badges use complete compact data without opening the archive", async () => {

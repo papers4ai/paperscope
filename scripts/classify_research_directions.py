@@ -6,6 +6,7 @@ import asyncio
 import base64
 import hashlib
 import json
+import re
 from collections import Counter, deque
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
@@ -28,6 +29,7 @@ CHECKPOINT_BATCHES = 12
 CHECKPOINT_SECONDS = 90
 TITLE_LIMIT = 400
 ABSTRACT_LIMIT = 1600
+DECISION_PATTERN = re.compile(r"[+-][A-Za-z0-9_-]{22}")
 
 
 def model_key(base_url: str, model: str) -> str:
@@ -128,7 +130,8 @@ async def request_classification(client, model: str, prompt: str) -> list:
 class DirectionWork:
     direction: dict
     existing: dict
-    decisions: dict
+    decisions: dict[str, str]
+    fresh_ids: set[str]
     dirty: bool = False
     early_checkpoint_attempted: bool = False
     published: bool = False
@@ -139,21 +142,27 @@ def _revision(value: str | None) -> datetime | None:
     return datetime.fromisoformat(value) if value else None
 
 
-def reusable_decisions(existing: dict, direction: dict, key: str, fingerprints: dict) -> dict:
+def restore_decisions(
+    existing: dict, direction: dict, key: str, fingerprints: dict[str, str],
+) -> tuple[dict[str, str], set[str]]:
     if (existing.get("model_key") != key
             or _revision(existing.get("direction_updated_at")) != _revision(direction["updated_at"])):
-        return {}
+        return {}, set()
     encoded = existing.get("decisions")
     if not isinstance(encoded, dict):
-        return {}
-    return {
+        return {}, set()
+    retained = {
         paper_id: decision for paper_id, decision in encoded.items()
         if paper_id in fingerprints and isinstance(decision, str)
-        and decision[:1] in ("+", "-") and decision[1:] == fingerprints[paper_id]
+        and DECISION_PATTERN.fullmatch(decision)
     }
+    # Keep changed papers' old outcomes visible, but keep their old fingerprints so a failed refresh can resume.
+    fresh = {paper_id for paper_id, decision in retained.items() if decision[1:] == fingerprints[paper_id]}
+    return retained, fresh
 
 
-def membership_payload(papers: list, decisions: dict, today: date, window) -> dict:
+def membership_payload(papers: list, decisions: dict[str, str], today: date, window,
+                       *, fresh_ids: set[str]) -> dict:
     matched = []
     years = Counter()
     recent7 = recent30 = today_count = today_total = 0
@@ -170,19 +179,20 @@ def membership_payload(papers: list, decisions: dict, today: date, window) -> di
             priority_total += 1
         if day == today:
             today_total += 1
-        decision = decisions.get(paper.id)
-        if decision is None:
+        fresh = paper.id in fresh_ids
+        in_window = day is not None and window.previous_start <= day <= window.end
+        if not fresh:
             if day == today:
                 today_complete = False
-            if day is not None and window.previous_start <= day <= window.end:
+            if in_window:
                 window_complete = False
-            continue
-        if in_priority:
+        if in_priority and fresh:
             priority_classified += 1
-        if not decision.startswith("+"):
+        decision = decisions.get(paper.id)
+        if not decision or not decision.startswith("+"):
             continue
         matched.append(paper.id)
-        if day is not None and window.previous_start <= day <= window.end:
+        if in_window and fresh:
             window_members.append((paper.id, day.isoformat(), decision))
         if paper.year is not None:
             years[paper.year] += 1
@@ -196,6 +206,8 @@ def membership_payload(papers: list, decisions: dict, today: date, window) -> di
         "paper_ids": sorted(matched),
         "total": len(matched),
         "classified": len(decisions),
+        "fresh_classified": len(fresh_ids),
+        "refreshing": len(decisions) - len(fresh_ids),
         "corpus_total": len(papers),
         "priority_start": priority_start.isoformat(),
         "priority_complete": priority_classified == priority_total,
@@ -222,7 +234,7 @@ def _direction_batches(works: list[DirectionWork], papers: list):
             continue
         batch = []
         for paper in remaining:
-            if paper.id not in work.decisions:
+            if paper.id not in work.fresh_ids:
                 batch.append(paper)
                 if len(batch) == BATCH_SIZE:
                     pending.append((work, remaining))
@@ -267,9 +279,9 @@ async def update_memberships(store, directions: list[dict], papers: list, window
         except store_error:
             stats["store_failures"] += 1
             continue
-        decisions = reusable_decisions(existing, direction, key, fingerprints)
-        stats["reused"] += len(decisions)
-        works.append(DirectionWork(direction, existing, decisions))
+        decisions, fresh_ids = restore_decisions(existing, direction, key, fingerprints)
+        stats["reused"] += len(fresh_ids)
+        works.append(DirectionWork(direction, existing, decisions, fresh_ids))
     # Round-robin starts at a different direction each half-hour slot.
     if works:
         offset = int(now.timestamp()) // (30 * 60) % len(works)
@@ -321,9 +333,10 @@ async def update_memberships(store, directions: list[dict], papers: list, window
     def publish_snapshot(work, *, final=False):
         nonlocal generation
         direction = work.direction
-        payload = membership_payload(papers, work.decisions, today, window)
+        payload = membership_payload(papers, work.decisions, today, window, fresh_ids=work.fresh_ids)
         if final:
-            stats["pending"] += payload["corpus_total"] - payload["classified"]
+            stats["pending"] += payload["corpus_total"] - payload["fresh_classified"]
+            stats["refreshing"] += payload["refreshing"]
             stats["complete_windows"] += int(payload["window_complete"])
             stats["complete_priority_windows"] += int(payload["priority_complete"])
         if work.superseded:
@@ -385,6 +398,7 @@ async def update_memberships(store, directions: list[dict], papers: list, window
                 for index, paper in enumerate(batch, 1):
                     sign = "+" if result[index] else "-"
                     work.decisions[paper.id] = sign + fingerprints[paper.id]
+                    work.fresh_ids.add(paper.id)
             # Apply every result before publishing, with one writer in the scheduler.
             if stage == 0:
                 for work in works:

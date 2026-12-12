@@ -19,6 +19,7 @@ const COPY = {
     classifyingProgress: "AI has classified {classified} of {total} indexed arXiv papers.",
     classifyingRecentProgress: "AI has classified {classified} of {total} recent papers.",
     backfillingProgress: "Older papers are being classified. {classified} of {total} indexed arXiv papers are complete.",
+    refreshingMatches: "Showing saved matches while {count} revised papers are checked again.",
     backfilling: "Backfilling history. The latest seven days are complete.",
     classificationError: "Could not load AI classification results.",
     topicLoading: "Loading AI matches",
@@ -29,7 +30,7 @@ const COPY = {
     topicHistory: "Historical count pending",
     chartLabel: "Publications by year",
     chartLegend: "Compare research directions",
-    chartOverlap: "A paper can count in more than one direction.",
+    chartOverlap: "Segments show direction matches, which can overlap. The number on the right is the deduplicated arXiv total.",
     chartEmpty: "No publication-year data.",
     chartLoading: "Waiting for publication-year data…",
   },
@@ -51,6 +52,7 @@ const COPY = {
     classifyingProgress: "AI 已归类 {classified} 篇，本站共收录 {total} 篇 arXiv 论文。",
     classifyingRecentProgress: "近期论文已归类 {classified} / {total} 篇。",
     backfillingProgress: "正在补齐历史论文，累计已归类 {classified} / {total} 篇。",
+    refreshingMatches: "正在复查 {count} 篇有改动的论文，已有匹配结果会继续显示。",
     backfilling: "正在补齐历史，最近 7 天已完成归类。",
     classificationError: "无法加载 AI 归类结果。",
     topicLoading: "正在加载 AI 匹配结果",
@@ -61,7 +63,7 @@ const COPY = {
     topicHistory: "等待历史统计",
     chartLabel: "各年发表量",
     chartLegend: "按研究方向对比",
-    chartOverlap: "同一篇论文可计入多个方向。",
+    chartOverlap: "各色段为方向匹配量，同一篇可计入多个方向。右侧为去重后的 arXiv 总量。",
     chartEmpty: "暂无发表年份数据。",
     chartLoading: "正在加载发表年份数据…",
   },
@@ -71,6 +73,7 @@ const DAY = 86_400_000;
 const ARXIV_ID = /^(\d{4}\.\d{4,5}|[a-z-]+(?:\.[a-z-]+)?\/\d{7})(?:v(\d+))?$/i;
 const METRICS = ["total", "recent7", "recent30"];
 const TOPIC_TONES = ["indigo", "emerald", "rose"];
+const EXTRA_CHART_TONES = ["amber", "blue", "violet", "teal", "orange", "lime", "pink", "cyan"];
 const LOGO_TONES = new Map([
   ["heart-pulse", "rose"], ["microscope", "rose"], ["dna", "rose"],
   ["robot", "emerald"], ["leaf", "emerald"], ["satellite", "emerald"],
@@ -109,6 +112,17 @@ function topicTone(direction) {
   if (logoTone) return logoTone;
   const hash = Array.from(direction.id).reduce((value, char) => (value * 31 + char.charCodeAt(0)) >>> 0, 0);
   return TOPIC_TONES[hash % TOPIC_TONES.length];
+}
+
+function chartTones(directions) {
+  const tones = new Map(directions.map(direction => [direction.id, topicTone(direction)]));
+  const used = new Set();
+  const available = EXTRA_CHART_TONES.values();
+  for (const [id, tone] of tones) {
+    if (!used.has(tone)) used.add(tone);
+    else tones.set(id, available.next().value ?? tone);
+  }
+  return tones;
 }
 
 function publicationDate(value) {
@@ -229,6 +243,8 @@ export function createPersonalDashboard({
   let yearsByTopic = {};
   let scope = { status: "loading", metrics: null };
   let controls = [];
+  let chartSignature;
+  const expandedYears = new Set();
 
   const directionStatus = create("span", "personal-topic-state");
   directionStatus.setAttribute("role", "status");
@@ -276,7 +292,7 @@ export function createPersonalDashboard({
     return track;
   }
 
-  function renderChart(strings, format) {
+  function renderChart(strings, format, tones) {
     chart.setAttribute("aria-label", strings.chartLabel);
     chartLegend.setAttribute("aria-label", strings.chartLegend);
     chartLegend.hidden = !directions.length;
@@ -288,57 +304,79 @@ export function createPersonalDashboard({
     const keys = new Set(totals.keys());
     for (const { years } of series) for (const year of years.keys()) keys.add(year);
     const years = [...keys].sort((a, b) => a - b);
+    const emptyText = ["loading", "classifying", "backfilling"].includes(scope.status) ? strings.chartLoading : strings.chartEmpty;
+    const signature = JSON.stringify([
+      strings.chartLabel, selectedId, years.length ? null : emptyText, [...totals],
+      series.map(({ direction, years }) => [
+        direction.id, direction.name, tones.get(direction.id), membershipStatuses[direction.id], [...years],
+      ]),
+    ]);
+    if (signature === chartSignature) return;
+    chartSignature = signature;
     chartNote.hidden = !series.length;
     chartNote.textContent = series.length ? strings.chartOverlap : "";
 
     if (!years.length) {
       const empty = create("p", "personal-trend-empty");
-      empty.textContent = ["loading", "classifying", "backfilling"].includes(scope.status) ? strings.chartLoading : strings.chartEmpty;
+      empty.textContent = emptyText;
       chart.replaceChildren(empty);
       return;
     }
-    const max = series.length ? Math.max(1, ...series.flatMap(({ years }) => [...years.values()]))
-      : Math.max(1, ...totals.values());
-    const rows = years.map(year => {
+    const breakdown = years.map(year => {
+      const counts = series.map(({ direction, years: directionYears }) => {
+        const status = membershipStatuses[direction.id];
+        const count = directionYears.get(year) ?? (status === "partial" || status === "backfilling" ? null : 0);
+        return { direction, count };
+      });
+      return { year, counts, total: counts.reduce((sum, { count }) => sum + (count ?? 0), 0) };
+    });
+    const max = Math.max(1, ...(series.length ? breakdown.map(({ total }) => total) : totals.values()));
+    const rows = breakdown.map(({ year, counts, total }) => {
+      const yearLabel = create("span", "personal-trend-year");
+      yearLabel.textContent = String(year);
+      const countLabel = create("span", "personal-trend-count");
+      countLabel.textContent = format(totals.get(year));
       if (series.length) {
-        const group = create("div", "personal-trend-year-group");
-        const heading = create("div", "personal-trend-year-heading");
-        const yearLabel = create("span", "personal-trend-year");
-        yearLabel.textContent = String(year);
-        heading.append(yearLabel);
-        if (totals.has(year)) {
-          const overall = create("span", "personal-trend-year-total");
-          overall.textContent = `${strings.all} · ${format(totals.get(year))}`;
-          heading.append(overall);
-        }
-        group.append(heading);
-        const rowsByDirection = series.map(({ direction, years: directionYears }) => {
-          const status = membershipStatuses[direction.id];
-          const count = directionYears.get(year) ?? (status === "partial" || status === "backfilling" ? null : 0);
-          return { direction, count };
+        const group = create("details", "personal-trend-year-group");
+        group.open = expandedYears.has(year);
+        group.addEventListener("toggle", () => {
+          if (group.open) expandedYears.add(year);
+          else expandedYears.delete(year);
         });
-        if (rowsByDirection.every(({ count }) => count === null)) return group;
-        for (const { direction, count } of rowsByDirection) {
-          const row = create("div", "personal-trend-row personal-trend-series");
-          row.dataset.tone = topicTone(direction);
-          row.dataset.directionId = direction.id;
-          const label = create("span", "personal-trend-series-name");
+        const summary = create("summary", "personal-trend-row personal-trend-summary");
+        const track = create("span", "personal-trend-track");
+        track.setAttribute("aria-hidden", "true");
+        const segments = create("span", "personal-trend-segments");
+        segments.style.width = `${total / max * 100}%`;
+        track.append(segments);
+        countLabel.title = `${strings.all} · ${countLabel.textContent}`;
+        summary.append(yearLabel, track, countLabel);
+        const details = create("div", "personal-trend-breakdown");
+        for (const { direction, count } of counts) {
+          const tone = tones.get(direction.id);
+          if (count > 0) {
+            const segment = create("span", "personal-trend-fill");
+            segment.dataset.tone = tone;
+            segment.title = `${direction.name} · ${format(count)}`;
+            segment.style.width = `${count / total * 100}%`;
+            segments.append(segment);
+          }
+          const detail = create("div", "personal-trend-detail");
+          detail.dataset.tone = tone;
+          const swatch = create("span", "personal-trend-swatch");
+          swatch.setAttribute("aria-hidden", "true");
+          const label = create("span", "personal-trend-detail-name");
           label.textContent = direction.name;
-          label.title = direction.name;
-          const countLabel = create("span", "personal-trend-count");
-          countLabel.textContent = format(count);
-          row.append(label, bar(count, max), countLabel);
-          group.append(row);
+          const value = create("span", "personal-trend-count");
+          value.textContent = format(count);
+          detail.append(swatch, label, value);
+          details.append(detail);
         }
+        group.append(summary, details);
         return group;
       }
       const row = create("div", "personal-trend-row");
-      const yearLabel = create("span", "personal-trend-year");
-      yearLabel.textContent = String(year);
-      const count = totals.get(year);
-      const countLabel = create("span", "personal-trend-count");
-      countLabel.textContent = format(count);
-      row.append(yearLabel, bar(count, max), countLabel);
+      row.append(yearLabel, bar(totals.get(year), max), countLabel);
       return row;
     });
     chart.replaceChildren(...rows);
@@ -349,6 +387,7 @@ export function createPersonalDashboard({
     const strings = COPY[locale] || COPY.en;
     const numberFormat = new Intl.NumberFormat(locale === "zh" ? "zh-CN" : "en-US");
     const format = value => isCount(value) ? numberFormat.format(value) : "—";
+    const tones = chartTones(directions);
 
     directionStatus.hidden = !signedIn || !loading;
     directionStatus.textContent = directionStatus.hidden ? "" : strings.directionsLoading;
@@ -367,7 +406,8 @@ export function createPersonalDashboard({
         tabIcon.replaceChildren(createResearchLogo(document, logo));
       }
       const tone = topicTone(direction);
-      tab.dataset.tone = card.element.dataset.tone = legend.dataset.tone = tone;
+      tab.dataset.tone = card.element.dataset.tone = tone;
+      legend.dataset.tone = tones.get(id) ?? "slate";
       card.value.textContent = format(count);
       card.unit.textContent = " " + strings.topicPapers;
       const knownToday = isCount(today);
@@ -397,18 +437,20 @@ export function createPersonalDashboard({
     });
 
     const activeDirection = directions.find(({ id }) => id === selectedId);
-    chart.dataset.tone = topicTone(activeDirection);
+    chart.dataset.tone = tones.get(selectedId) ?? "slate";
     scopeTitle.textContent = scope.scopeLabel || activeDirection?.name || strings.all;
     let notice = strings[scope.status] ?? "";
     if (scope.status === "loading" && scope.metrics) notice = strings.loadingWithMetrics;
     const coverage = scope.coverage;
-    if (scope.status === "classifying" && isCount(coverage?.priority_classified) && coverage.priority_total > 0) {
+    if (coverage?.refreshing > 0) {
+      notice = strings.refreshingMatches.replace("{count}", format(coverage.refreshing));
+    } else if (scope.status === "classifying" && isCount(coverage?.priority_classified) && coverage.priority_total > 0) {
       notice = strings.classifyingRecentProgress.replace("{classified}", format(coverage.priority_classified))
         .replace("{total}", format(coverage.priority_total));
     } else if (["classifying", "backfilling"].includes(scope.status) &&
                isCount(coverage?.classified) && isCount(coverage?.corpus_total)) {
       const progress = scope.status === "backfilling" ? strings.backfillingProgress : strings.classifyingProgress;
-      notice = progress.replace("{classified}", format(coverage.classified))
+      notice = progress.replace("{classified}", format(coverage.fresh_classified ?? coverage.classified))
         .replace("{total}", format(coverage.corpus_total));
     }
     scopeStatus.textContent = notice;
@@ -418,7 +460,7 @@ export function createPersonalDashboard({
       metricCards[index].label.textContent = strings[key];
       metricCards[index].value.textContent = format(scope.metrics?.[key]);
     });
-    renderChart(strings, format);
+    renderChart(strings, format, tones);
   }
 
   rebuildControls();
@@ -449,6 +491,7 @@ export function createPersonalDashboard({
         todayCounts = {};
         membershipStatuses = {};
         yearsByTopic = {};
+        expandedYears.clear();
       }
       directions = visible;
       selectedId = target?.id ?? null;

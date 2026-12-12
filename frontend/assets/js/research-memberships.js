@@ -3,6 +3,7 @@ import { requestSupabaseRows } from "./research-directions-api.js?v=20261212g";
 
 const REVALIDATE_AFTER = 5 * 60_000;
 const REVALIDATE_PENDING_AFTER = 25_000;
+const REQUEST_TIMEOUT = 12_000;
 const PAGE_SIZE = 40;
 const MEMBERSHIP_FIELDS = "direction_id,direction_updated_at,generated_at";
 const DIRECTION_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -22,10 +23,13 @@ export function canonicalArxivId(id) {
 function parsePayload(data) {
   if (!data || !Array.isArray(data.paper_ids) || !Array.isArray(data.years)) return null;
   const { total, classified, corpus_total, window_complete, today_date, today_count, today_total, recent7, recent30 } = data;
+  const freshClassified = data.fresh_classified ?? classified;
   const ids = new Set(data.paper_ids);
-  if (![total, classified, corpus_total, recent7, recent30].every(isCount)
+  if (![total, classified, freshClassified, corpus_total, recent7, recent30].every(isCount)
       || ids.size !== data.paper_ids.length || total !== ids.size
-      || total > classified || classified > corpus_total || recent7 > recent30 || recent30 > total
+      || total > classified || freshClassified > classified || classified > corpus_total
+      || recent7 > recent30 || recent30 > total
+      || (data.refreshing !== undefined && (!isCount(data.refreshing) || data.refreshing > classified))
       || typeof window_complete !== "boolean" || typeof today_date !== "string"
       || !/^\d{4}-\d{2}-\d{2}$/.test(today_date)
       || (today_count !== null && (!isCount(today_count) || today_count > total))
@@ -33,7 +37,7 @@ function parsePayload(data) {
       || [...ids].some(id => canonicalArxivId(id) !== id || id === null)
       || data.years.some(row => !Number.isInteger(row?.year) || !isCount(row.count))) return null;
   return {
-    status: classified === corpus_total && window_complete ? "ready" : "partial",
+    status: freshClassified === corpus_total && window_complete ? "ready" : "partial",
     data,
     matches(paper) {
       const id = typeof paper === "string" ? paper : paper?.id;
@@ -58,6 +62,11 @@ async function listMemberships(ownerId, ids, signal, fields) {
 const emptyMatch = () => false;
 const empty = status => ({ status, data: null, generatedAt: null, matches: emptyMatch });
 
+function canKeepLastResult(error) {
+  return error?.code === "NETWORK_ERROR" || error?.name === "TimeoutError" ||
+    error?.status === 408 || error?.status === 429 || error?.status >= 500;
+}
+
 export function createResearchMemberships({ onChange } = {}) {
   let ownerId = null;
   let revisions = new Map();
@@ -73,7 +82,7 @@ export function createResearchMemberships({ onChange } = {}) {
       return Promise.resolve();
     }
     const controller = new AbortController();
-    const { signal } = controller;
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(REQUEST_TIMEOUT)]);
     const pending = { controller };
     const changed = new Set();
     const store = (id, entry) => {
@@ -85,38 +94,53 @@ export function createResearchMemberships({ onChange } = {}) {
     request = pending;
     const ids = [...revisions.keys()];
     const expectedOwner = ownerId;
-    const current = () => request === pending && !signal.aborted;
+    const current = () => request === pending && !controller.signal.aborted;
     const includePayload = `${MEMBERSHIP_FIELDS},payload`;
-    pending.promise = (async () => {
-      if (!checkedAt) return listMemberships(expectedOwner, ids, signal, includePayload);
-      const heads = await listMemberships(expectedOwner, ids, signal, MEMBERSHIP_FIELDS);
-      if (!current()) return [];
-      const missing = heads.filter(row => row?.direction_updated_at === revisions.get(row?.direction_id) &&
-        entries.get(row.direction_id)?.generatedAt !== row.generated_at).map(row => row.direction_id);
-      if (!missing.length) return heads;
-      const changedIds = new Set(missing);
-      const updated = await listMemberships(expectedOwner, missing, signal, includePayload);
-      return [...heads.filter(row => !changedIds.has(row.direction_id)), ...updated];
-    })().then(rows => {
-      if (request !== pending || signal.aborted) return;
-      const byId = new Map(rows.map(row => [row?.direction_id, row]));
-      for (const [id, revision] of revisions) {
+    const absent = new Set();
+    let onAbort;
+    const abort = new Promise((_, reject) => {
+      onAbort = () => reject(signal.reason);
+      signal.addEventListener("abort", onAbort, { once: true });
+    });
+    async function refresh() {
+      const initial = !checkedAt;
+      const heads = await listMemberships(expectedOwner, ids, signal, initial ? includePayload : MEMBERSHIP_FIELDS);
+      if (!current() || signal.aborted) return;
+      const byId = new Map(heads.map(row => [row?.direction_id, row]));
+      const changedIds = [];
+      for (const id of ids) {
         const row = byId.get(id);
-        if (!row || revision !== row.direction_updated_at) {
+        if (!row || revisions.get(id) !== row.direction_updated_at) {
+          absent.add(id);
           store(id, empty("pending"));
           continue;
         }
         if (row.generated_at === entries.get(id)?.generatedAt && entries.get(id)?.data) continue;
-        const membership = parsePayload(row.payload);
-        store(id, membership ? { ...membership, generatedAt: row.generated_at } : empty("error"));
+        changedIds.push(id);
       }
-    }).catch(error => {
-      if (request !== pending || signal.aborted) return;
-      for (const id of revisions.keys()) {
-        if (error?.code === "NETWORK_ERROR" && entries.get(id)?.data) continue;
+      if (!changedIds.length) return;
+      const rows = initial ? heads : await listMemberships(expectedOwner, changedIds, signal, includePayload);
+      if (!current() || signal.aborted) return;
+      const payloads = initial ? byId : new Map(rows.map(row => [row?.direction_id, row]));
+      for (const id of changedIds) {
+        const row = payloads.get(id);
+        if (row && row.direction_updated_at !== revisions.get(id)) {
+          store(id, empty("pending"));
+          continue;
+        }
+        const membership = parsePayload(row?.payload);
+        if (membership) store(id, { ...membership, generatedAt: row.generated_at });
+        else if (!entries.get(id)?.data) store(id, empty("error"));
+      }
+    }
+    pending.promise = Promise.race([refresh(), abort]).catch(error => {
+      if (!current()) return;
+      for (const id of ids) {
+        if (canKeepLastResult(error) && (entries.get(id)?.data || absent.has(id))) continue;
         store(id, empty("error"));
       }
     }).finally(() => {
+      signal.removeEventListener("abort", onAbort);
       if (request !== pending) return;
       checkedAt = Date.now();
       request = undefined;

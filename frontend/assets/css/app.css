@@ -165,6 +165,14 @@ body::before {
 [data-tone="indigo"] { --topic-color: #a5b4fc; --topic-edge: #6366f1; --topic-light: #a78bfa; }
 [data-tone="emerald"] { --topic-color: #6ee7b7; --topic-edge: #10b981; --topic-light: #34d399; }
 [data-tone="rose"] { --topic-color: #fda4af; --topic-edge: #f43f5e; --topic-light: #fb7185; }
+[data-tone="amber"] { --topic-edge: #d97706; --topic-light: #fbbf24; }
+[data-tone="blue"] { --topic-edge: #2563eb; --topic-light: #60a5fa; }
+[data-tone="violet"] { --topic-edge: #7c3aed; --topic-light: #c084fc; }
+[data-tone="teal"] { --topic-edge: #0f766e; --topic-light: #2dd4bf; }
+[data-tone="orange"] { --topic-edge: #ea580c; --topic-light: #fb923c; }
+[data-tone="lime"] { --topic-edge: #65a30d; --topic-light: #a3e635; }
+[data-tone="pink"] { --topic-edge: #c026d3; --topic-light: #f472b6; }
+[data-tone="cyan"] { --topic-edge: #0891b2; --topic-light: #22d3ee; }
 :root[data-theme="light"] [data-tone="indigo"] { --topic-color: #4f46e5; }
 :root[data-theme="light"] [data-tone="emerald"] { --topic-color: #047857; }
 :root[data-theme="light"] [data-tone="rose"] { --topic-color: #be123c; }
@@ -498,22 +506,30 @@ body.mode-curated .feed-only { display: none; }
 }
 .personal-trend-fill { display: block; height: 100%; background: linear-gradient(90deg, var(--topic-edge), var(--topic-light)); }
 .personal-trend-count { text-align: right; }
-.personal-trend-year-group + .personal-trend-year-group {
-  margin-top: .55rem; padding-top: .55rem; border-top: 1px solid var(--surface-border);
+.personal-trend-year-group + .personal-trend-year-group { margin-top: .55rem; }
+.personal-trend-summary { list-style: none; cursor: pointer; }
+.personal-trend-summary::-webkit-details-marker { display: none; }
+.personal-trend-summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 5px; }
+.personal-trend-summary:hover .personal-trend-track { filter: brightness(1.13); }
+.personal-trend-segments { display: flex; height: 100%; }
+.personal-trend-segments .personal-trend-fill { flex: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .personal-trend-segments, .personal-trend-track > .personal-trend-fill {
+    transform-origin: left center;
+    animation: barGrow .55s cubic-bezier(.4, 0, .2, 1) both;
+  }
 }
-.personal-trend-year-heading {
-  display: flex; align-items: baseline; justify-content: space-between; gap: .5rem;
-  margin-bottom: .25rem; font-size: .74rem; font-weight: 700; font-variant-numeric: tabular-nums;
+.personal-trend-breakdown {
+  display: grid; gap: .3rem; margin: .45rem 0 0; padding: .4rem .55rem;
+  border: 1px solid var(--surface-border); border-radius: 6px;
 }
-.personal-trend-year-total, .personal-trend-note { color: var(--text-secondary); font-size: .7rem; font-weight: 400; }
+.personal-trend-detail {
+  display: grid; grid-template-columns: .55rem minmax(0, 1fr) auto; align-items: center; gap: .4rem;
+  color: var(--text-secondary); font-size: .72rem; font-variant-numeric: tabular-nums;
+}
+.personal-trend-detail-name { overflow-wrap: anywhere; }
+.personal-trend-note { color: var(--text-secondary); font-size: .7rem; font-weight: 400; }
 .personal-trend-note:not([hidden]) { margin: .65rem 0 0; }
-.personal-trend-series {
-  grid-template-columns: minmax(3.5rem, 28%) minmax(0, 1fr) minmax(4ch, max-content);
-  gap: .45rem; min-height: 1.1rem;
-}
-.personal-trend-series + .personal-trend-series { margin-top: .15rem; }
-.personal-trend-series .personal-trend-track { height: .55rem; }
-.personal-trend-series-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .personal-ai-trends:not([hidden]), .trend-reports { display: grid; gap: 12px; }
 .trend-report {

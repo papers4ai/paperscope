@@ -227,7 +227,7 @@ test("renders provisional scoped statistics and the year chart without reinstall
 
 test("publication trends keep overlapping direction counts independent and let the legend change scope", () => {
   const { dashboard, chart, chartLegend, chartNote, selected } = mount();
-  dashboard.setDirections({ ...readyDirections, directions: [{ ...topic, logo: "dna" }, { ...otherTopic, logo: "robot" }] });
+  dashboard.setDirections({ ...readyDirections, directions: [{ ...topic, logo: "dna" }, { ...otherTopic, logo: "heart-pulse" }] });
   const view = {
     status: "ready",
     metrics: { years: [{ year: 2025, count: 13 }, { year: 2026, count: 20 }] },
@@ -240,12 +240,26 @@ test("publication trends keep overlapping direction counts independent and let t
   assert.equal(chartLegend.children[0].getAttribute("aria-pressed"), "true");
   assert.match(chartLegend.children[2].textContent, /Backfilling history/);
   assert.equal(chartNote.hidden, false);
-  assert.match(chartNote.textContent, /more than one/);
+  assert.match(chartNote.textContent, /can overlap/);
   const [prior, latest] = chart.children;
-  assert.deepEqual(prior.children.slice(1).map(row => row.children[2].textContent), ["0", "—"]);
-  assert.equal(latest.children[0].children[1].textContent, "All arXiv · 20");
-  assert.deepEqual(latest.children.slice(1).map(row => [row.dataset.tone, row.children[2].textContent]),
-    [["rose", "16"], ["emerald", "9"]]);
+  assert.deepEqual(prior.children[1].children.map(row => row.children[2].textContent), ["0", "—"]);
+  assert.equal(latest.children[0].children[2].textContent, "20");
+  assert.equal(latest.children[0].children[2].title, "All arXiv · 20");
+  const segments = latest.children[0].children[1].children[0];
+  assert.equal(segments.style.width, "100%");
+  assert.deepEqual(segments.children.map(segment => [segment.dataset.tone, segment.style.width]),
+    [["rose", "64%"], ["amber", "36%"]]);
+  assert.equal(chartLegend.children[2].dataset.tone, "amber");
+  assert.deepEqual(latest.children[1].children.map(row => row.children[2].textContent), ["16", "9"]);
+  latest.open = true;
+  latest.dispatchEvent(new Event("toggle"));
+  dashboard.update(view);
+  assert.strictEqual(chart.children[1], latest);
+  dashboard.update({ ...view, counts: { ...view.counts, [topic.id]: 17 }, yearsByTopic: {
+    ...view.yearsByTopic, [topic.id]: [{ year: 2026, count: 17 }],
+  } });
+  assert.equal(chart.children[1].open, true);
+  assert.equal(chart.children[1].children[1].children[0].children[2].textContent, "17");
   const directionLegend = chartLegend.children[1];
   directionLegend.click();
   assert.deepEqual(selected, [topic.id]);

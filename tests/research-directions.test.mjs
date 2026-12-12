@@ -24,7 +24,7 @@ globalThis.Option = class {
 const { onAuthStateChange } = await import("../frontend/assets/js/supabase.js?v=20261212b");
 const { listResearchDirections, updateResearchDirection } = await import("../frontend/assets/js/research-directions-api.js?v=20261212g");
 const { createResearchDirections } = await import("../frontend/assets/js/research-directions.js?v=20261212g");
-const { createResearchMemberships } = await import("../frontend/assets/js/research-memberships.js?v=20261212g");
+const { createResearchMemberships } = await import("../frontend/assets/js/research-memberships.js?v=20261212j");
 
 const ownerId = "00000000-0000-4000-8000-000000000001";
 const otherOwnerId = "00000000-0000-4000-8000-000000000002";
@@ -268,8 +268,88 @@ test("membership requests use current user auth and honor coverage and canonical
   assert.equal(membership.get(semantic.id).status, "ready");
   response = null;
   await membership.revalidate({ force: true });
+  assert.equal(membership.get(semantic.id).status, "ready");
+  assert.deepEqual(notifications.map(row => row.status), ["pending", "partial", "ready"]);
+});
+
+test("transient membership payload failures preserve confirmed matches but missing heads clear them", async () => {
+  const refreshed = {
+    ...matching, generated_at: "2026-12-13T01:00:00.000001+00:00",
+    payload: { ...matching.payload, refreshing: 1, fresh_classified: 1 },
+  };
+  let operation = "initial";
+  mockFetch(url => {
+    const full = url.searchParams.get("select").includes("payload");
+    if (operation === "network") return Promise.reject(new Error("offline"));
+    if (!full) return Response.json(operation === "missing-head" ? [] : [refreshed]);
+    if (operation === "missing-payload") return Response.json([]);
+    if (operation === "bad-payload") return Response.json([{ ...refreshed, payload: null }]);
+    if (operation === "payload-503") return Response.json({}, { status: 503 });
+    return Response.json([operation === "initial" ? matching : refreshed]);
+  });
+  const membership = createResearchMemberships();
+  membership.setDirections({ ownerId, directions: [semantic] });
+  await membership.revalidate();
+  const confirmed = membership.get(semantic.id);
+  assert.equal(confirmed.status, "ready");
+  for (const next of ["network", "payload-503", "missing-payload", "bad-payload"]) {
+    operation = next;
+    await membership.revalidate({ force: true });
+    assert.equal(membership.get(semantic.id), confirmed);
+  }
+  operation = "refreshed";
+  await membership.revalidate({ force: true });
+  assert.equal(membership.get(semantic.id).status, "partial");
+  assert.equal(membership.get(semantic.id).data.refreshing, 1);
+  assert.equal(membership.get(semantic.id).matches("2612.12345"), true);
+  operation = "missing-head";
+  await membership.revalidate({ force: true });
+  assert.equal(membership.get(semantic.id).status, "pending");
+  assert.equal(membership.get(semantic.id).data, null);
+});
+
+test("membership requests time out without losing confirmed matches or blocking another retry", async t => {
+  const clock = new AbortController();
+  let block = false;
+  let signal;
+  const timeout = AbortSignal.timeout;
+  t.mock.method(AbortSignal, "timeout", duration => block ? clock.signal : timeout(duration));
+  mockFetch((_, options) => {
+    signal = options.signal;
+    return block ? new Promise(() => {}) : Response.json([matching]);
+  });
+  const membership = createResearchMemberships();
+  membership.setDirections({ ownerId, directions: [semantic] });
+  await membership.revalidate();
+  const confirmed = membership.get(semantic.id);
+  block = true;
+  const blocked = membership.revalidate({ force: true });
+  await setImmediate();
+  clock.abort(new DOMException("Deadline reached", "TimeoutError"));
+  await blocked;
+  assert.equal(signal.aborted, true);
+  assert.equal(membership.get(semantic.id), confirmed);
+  block = false;
+  await membership.revalidate({ force: true });
+  assert.equal(membership.get(semantic.id), confirmed);
+});
+
+test("invalid initial membership payloads report an error and auth errors clear confirmed data", async () => {
+  let result = Response.json([{ ...matching, payload: null }]);
+  mockFetch(() => result);
+  const membership = createResearchMemberships();
+  membership.setDirections({ ownerId, directions: [semantic] });
+  await membership.revalidate();
   assert.equal(membership.get(semantic.id).status, "error");
-  assert.deepEqual(notifications.map(row => row.status), ["pending", "partial", "ready", "error"]);
+
+  mockFetch(() => Response.json([matching]));
+  await membership.revalidate({ force: true });
+  assert.equal(membership.get(semantic.id).status, "ready");
+  result = Response.json({}, { status: 403 });
+  mockFetch(() => result);
+  await membership.revalidate({ force: true });
+  assert.equal(membership.get(semantic.id).status, "error");
+  assert.equal(membership.get(semantic.id).data, null);
 });
 
 test("unchanged classification polls only fetch revision metadata and do not refresh the view", async () => {

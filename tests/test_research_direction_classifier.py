@@ -348,25 +348,112 @@ class DirectionClassifierTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(stats["checkpoints"], 1)
         self.assertFalse(saved)
 
-    async def test_changed_content_and_model_invalidates_old_decision(self):
+    def test_restore_keeps_changed_content_only_for_current_revision_and_model(self):
         paper = make_paper("2612.00001", "A paper", "2026-12-11")
         changed = make_paper(paper.id, paper.title, "2026-12-11", "A revised abstract")
         decision = "+" + classifier.paper_fingerprint(paper)
+        removed_id = "2612.00002"
+        malformed_id = "2612.00003"
         existing = {"model_key": MODEL_KEY, "direction_updated_at": DIRECTION["updated_at"],
-                    "decisions": {paper.id: decision}}
-        self.assertEqual(classifier.reusable_decisions(
-            existing, DIRECTION, MODEL_KEY, {paper.id: classifier.paper_fingerprint(paper)},
-        ), {paper.id: decision})
-        self.assertEqual(classifier.reusable_decisions(
+                    "decisions": {paper.id: decision, removed_id: decision, malformed_id: "+invalid"}}
+        unchanged = {paper.id: classifier.paper_fingerprint(paper), malformed_id: classifier.paper_fingerprint(paper)}
+        self.assertEqual(classifier.restore_decisions(existing, DIRECTION, MODEL_KEY, unchanged),
+                         ({paper.id: decision}, {paper.id}))
+        self.assertEqual(classifier.restore_decisions(
             existing, DIRECTION, MODEL_KEY, {paper.id: classifier.paper_fingerprint(changed)},
-        ), {})
-        self.assertEqual(classifier.reusable_decisions(
+        ), ({paper.id: decision}, set()))
+        self.assertEqual(classifier.restore_decisions(
             existing, DIRECTION, "changed-model", {paper.id: classifier.paper_fingerprint(paper)},
-        ), {})
-        self.assertEqual(classifier.reusable_decisions(
+        ), ({}, set()))
+        self.assertEqual(classifier.restore_decisions(
             existing, {**DIRECTION, "updated_at": "2026-12-11T00:00:00.123457+00:00"},
             MODEL_KEY, {paper.id: classifier.paper_fingerprint(paper)},
-        ), {})
+        ), ({}, set()))
+
+    async def test_provider_failure_preserves_visible_matches_and_defers_trend_until_refresh(self):
+        today = make_paper("2612.00003", "Relevant today", "2026-12-12")
+        window_paper = make_paper("2612.00002", "Relevant yesterday", "2026-12-11")
+        unchanged_negative = make_paper("2612.00001", "Unrelated", "2026-12-10")
+        original = Store()
+        await memberships(original, [today, window_paper, unchanged_negative], AsyncMock(return_value=[
+            {"index": 1, "match": True}, {"index": 2, "match": True}, {"index": 3, "match": False},
+        ]))
+        previous = cached_row(original.membership_writes[-1])
+        revised_today = make_paper(today.id, today.title, "2026-12-12", "Updated abstract")
+        revised_window = make_paper(window_paper.id, window_paper.title, "2026-12-11", "Corrected study scope")
+        papers = [revised_today, revised_window, unchanged_negative]
+
+        outage = Store({DIRECTION["id"]: previous})
+        failed = AsyncMock(side_effect=classifier.ClassificationRequestError("http_429"))
+        saved, stats = await memberships(outage, papers, failed, max_requests=1)
+        snapshot = saved[DIRECTION["id"]]
+        self.assertEqual(snapshot["paper_ids"], [window_paper.id, today.id])
+        self.assertEqual((snapshot["total"], snapshot["classified"], snapshot["fresh_classified"]), (2, 3, 1))
+        self.assertEqual(snapshot["refreshing"], 2)
+        self.assertEqual(snapshot["priority_classified"], 1)
+        self.assertEqual(snapshot["priority_total"], 3)
+        self.assertFalse(snapshot["priority_complete"])
+        self.assertFalse(snapshot["window_complete"])
+        self.assertIsNone(snapshot["window_revision"])
+        self.assertIsNone(snapshot["today_count"])
+        self.assertEqual(stats["reused"], 1)
+        self.assertEqual(stats["pending"], 2)
+        self.assertEqual(stats["refreshing"], 2)
+        self.assertEqual(outage.membership_writes[-1]["p_decisions"], previous["decisions"])
+        failed.assert_awaited_once()
+        self.assertEqual([item["title"] for item in prompt_data(failed.call_args.args[0])["papers"]],
+                         [today.title, window_paper.title])
+
+        analyze = AsyncMock()
+        report_stats = await trends.update_analyses(
+            outage, papers, NOW, "model", "base", analyze,
+            directions=[DIRECTION], memberships=saved, include_public=False,
+        )
+        self.assertEqual(report_stats["waiting_membership"], 1)
+        analyze.assert_not_awaited()
+        self.assertFalse(outage.trend_writes)
+
+        recovered = Store({DIRECTION["id"]: cached_row(outage.membership_writes[-1])})
+        corrected = AsyncMock(return_value=[{"index": 1, "match": True}, {"index": 2, "match": False}])
+        saved, stats = await memberships(recovered, papers, corrected)
+        refreshed = saved[DIRECTION["id"]]
+        self.assertEqual(refreshed["paper_ids"], [today.id])
+        self.assertEqual(refreshed["classified"], 3)
+        self.assertEqual(refreshed["fresh_classified"], 3)
+        self.assertEqual(refreshed["refreshing"], 0)
+        self.assertEqual(refreshed["today_count"], 1)
+        self.assertTrue(refreshed["priority_complete"])
+        self.assertTrue(refreshed["window_complete"])
+        self.assertIsNotNone(refreshed["window_revision"])
+        self.assertEqual(stats["pending"], 0)
+        self.assertEqual(recovered.membership_writes[-1]["p_decisions"][window_paper.id],
+                         "-" + classifier.paper_fingerprint(revised_window))
+
+        idle = Store({DIRECTION["id"]: cached_row(recovered.membership_writes[-1])})
+        never = AsyncMock()
+        confirmed, stats = await memberships(idle, papers, never)
+        never.assert_not_awaited()
+        self.assertEqual(stats["reused"], 3)
+        self.assertEqual(confirmed, saved)
+        self.assertFalse(idle.membership_writes)
+
+    async def test_changed_direction_or_model_never_reuses_previous_matches_on_failure(self):
+        paper = make_paper("2612.00001", "Old result", "2026-12-11")
+        original = Store()
+        await memberships(original, [paper], AsyncMock(return_value=[{"index": 1, "match": True}]))
+        previous = cached_row(original.membership_writes[-1])
+        changed = {**DIRECTION, "name": "A new topic", "keywords": ["different"],
+                   "updated_at": "2026-12-11T00:00:00.123457+00:00"}
+        for row, direction in ((previous, changed), ({**previous, "model_key": "other"}, DIRECTION)):
+            with self.subTest(direction=direction["name"], model_key=row["model_key"]):
+                store = Store({DIRECTION["id"]: row})
+                saved, stats = await memberships(store, [paper], AsyncMock(return_value=[]), direction=direction)
+                result = saved[DIRECTION["id"]]
+                self.assertEqual(result["paper_ids"], [])
+                self.assertEqual(result["classified"], 0)
+                self.assertEqual(result["refreshing"], 0)
+                self.assertEqual(stats["pending"], 1)
+                self.assertFalse(result["window_complete"])
 
     async def test_failed_batch_remains_pending_and_success_survives(self):
         today = make_paper("2612.00002", "Today's unavailable paper", "2026-12-12")
@@ -414,7 +501,7 @@ class DirectionClassifierTest(unittest.IsolatedAsyncioTestCase):
         store = Store()
         complete = classifier.membership_payload(papers, {
             relevant.id: "+accepted", literal_only.id: "-rejected",
-        }, TODAY, WINDOW)
+        }, TODAY, WINDOW, fresh_ids={relevant.id, literal_only.id})
         analyze = AsyncMock(return_value=[{"summary": {"zh": "中文", "en": "English"},
                                           "findings": [{"zh": "结果", "en": "Finding"}]}])
         arguments = dict(directions=[DIRECTION], include_public=False)

@@ -375,7 +375,7 @@ def provider_config() -> tuple[str, str, list[str]]:
 
 
 def log_memberships(stats: Counter) -> None:
-    fields = ("scopes", "requests", "classified", "reused", "pending", "complete_priority_windows",
+    fields = ("scopes", "requests", "classified", "reused", "pending", "refreshing", "complete_priority_windows",
               "complete_windows", "checkpoints", "published", "unchanged", "superseded", "failed_batches",
               "provider_stopped", "store_failures")
     categories = sorted(field for field in stats if field.startswith("provider_") and field not in fields)
