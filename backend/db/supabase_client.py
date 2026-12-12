@@ -5,11 +5,15 @@
 
 from __future__ import annotations
 import os
+from collections import defaultdict
 from functools import lru_cache
 from supabase import Client, create_client
 from dotenv import load_dotenv
 
 load_dotenv()
+
+PAPER_CLASSIFICATION_FIELDS = ("domains", "tasks", "topics", "paper_type")
+PAPER_SUMMARY_FIELDS = ("summary_zh", "summary_en", "insights", "insights_en")
 
 
 @lru_cache(maxsize=1)
@@ -29,34 +33,51 @@ def upsert_papers(papers: list[dict], chunk: int = 500) -> int:
     client = get_client()
     total = 0
     for i in range(0, len(papers), chunk):
-        batch = papers[i : i + chunk]
-        client.table("papers").upsert(batch, on_conflict="id").execute()
-        total += len(batch)
+        # PostgREST requires uniform keys. Keep omitted columns out of the
+        # entire request so existing values survive while inserts use defaults.
+        groups: dict[frozenset[str], list[dict]] = defaultdict(list)
+        for paper in papers[i : i + chunk]:
+            groups[frozenset(paper)].append(paper)
+        for batch in groups.values():
+            client.table("papers").upsert(batch, on_conflict="id").execute()
+            total += len(batch)
     return total
 
 
-def fetch_existing_topics(ids: list[str], chunk: int = 200) -> dict[str, list]:
-    """查询 Supabase 已有 topics 的论文。返回 {id: topics} 仅含 topics 非空的。
-
-    用于 enrich_many_async 在调 LLM 前过滤已分类的论文，避免重复跑。
-    """
+def _fetch_paper_fields(ids: list[str], fields: tuple[str, ...], chunk: int) -> dict[str, dict]:
     if not ids:
         return {}
     client = get_client()
-    out: dict[str, list] = {}
+    ids = list(dict.fromkeys(ids))
+    columns = ",".join(("id", *fields))
+    out = {}
     for i in range(0, len(ids), chunk):
         batch_ids = ids[i : i + chunk]
         rows = (
             client.table("papers")
-            .select("id,topics")
+            .select(columns)
             .in_("id", batch_ids)
             .execute()
             .data
         )
-        for r in rows:
-            if r.get("topics"):
-                out[r["id"]] = r["topics"]
+        out.update((row["id"], row) for row in rows)
     return out
+
+
+def fetch_existing_enrichment(
+    ids: list[str], *, include_summaries: bool = False, chunk: int = 200
+) -> dict[str, dict]:
+    """批量查询现有论文的分类，按需包含双语解读字段。"""
+    fields = PAPER_CLASSIFICATION_FIELDS
+    if include_summaries:
+        fields += PAPER_SUMMARY_FIELDS
+    return _fetch_paper_fields(ids, fields, chunk)
+
+
+def fetch_existing_topics(ids: list[str], chunk: int = 200) -> dict[str, list]:
+    """返回已有且非空的 topics，格式为 {id: topics}。"""
+    rows = _fetch_paper_fields(ids, ("topics",), chunk)
+    return {pid: row["topics"] for pid, row in rows.items() if row.get("topics")}
 
 
 def snapshot_stats(rows: list[dict]) -> int:

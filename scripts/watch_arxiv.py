@@ -62,7 +62,9 @@ def parse_log() -> dict:
 
 def cache_count() -> int:
     try:
-        return len(json.load(open(CACHE)))
+        with open(CACHE) as f:
+            data = json.load(f)
+        return len(data["entries"] if "namespace" in data and "entries" in data else data)
     except Exception:
         return 0
 

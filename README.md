@@ -425,6 +425,20 @@ SUPABASE_ANON_KEY=your_anon_key
 
 ---
 
+### 私人研究方向
+
+已登录用户可以在论文筛选侧栏新增、编辑或删除自己的方向。关键词用逗号或换行分隔，标题或可用摘要命中任意关键词即可。方向可用于速览或精选视图，并与当前筛选叠加。历史数据分批加载，结果数量随加载进度更新。
+
+更新已有部署时，在项目对应的 Supabase 数据库先执行 [迁移 004](backend/db/migrations/004_add_user_research_directions.sql)，再发布前端。新数据库可以直接使用 [完整 schema](backend/db/schema.sql)。`Check Paperscope` 工作流在独立 PostgreSQL 实例验证匿名和两个账号的访问权限。
+
+本地预览在 `localhost` 或 `127.0.0.1` 使用 `frontend/data/config.local.json` 中的测试库设置。填入独立 Supabase 项目的地址和公开 anon key，并应用迁移 004。该文件已纳入 Git 忽略规则。
+
+```json
+{"SUPABASE_URL":"https://your-test-project.supabase.co","SUPABASE_ANON_KEY":"your-test-anon-key"}
+```
+
+本地预览和 Pages 发布共用 `python scripts/build_paper_indexes.py` 生成近期论文、期刊计数与分片版本。首屏显示近期论文，点击「加载历史论文」或使用研究方向、搜索和年份筛选时会按需载入历史。
+
 ## License
 
 MIT

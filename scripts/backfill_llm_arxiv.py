@@ -22,7 +22,8 @@ from typing import Dict, List
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from cleaning.llm_classify import classify_papers_with_llm_async
-from cleaning.llm_summarize import summarize_papers_async
+from cleaning.llm_runtime import get_llm_api_keys
+from cleaning.llm_summarize import SUMMARY_FIELDS, summarize_papers_async, summary_is_complete
 from backend.db import get_client, upsert_papers
 
 
@@ -80,8 +81,8 @@ async def main() -> None:
     if args.force_summary:
         os.environ["LLM_SUMMARY_FORCE"] = "1"
 
-    if not os.environ.get("LLM_API_KEY"):
-        print("ERROR: LLM_API_KEY not set", file=sys.stderr)
+    if not get_llm_api_keys():
+        print("ERROR: LLM_API_KEY(S) not set", file=sys.stderr)
         sys.exit(1)
     if not os.environ.get("SUPABASE_URL") or not os.environ.get("SUPABASE_SERVICE_KEY"):
         print("ERROR: SUPABASE_URL / SUPABASE_SERVICE_KEY not set", file=sys.stderr)
@@ -121,7 +122,8 @@ async def main() -> None:
             classify_input.append({"id": r["id"], "title": r.get("title", ""), "abstract": abs_})
         if args.limit:
             classify_input = classify_input[:args.limit]
-        print(f"\n[classify] {len(classify_input):,} papers (skipped {len(rows) - len(classify_input)} cached/no-abs)")
+        preexisting = sum(bool(row.get("topics")) for row in rows)
+        print(f"\n[classify] {len(classify_input):,} papers queued, {preexisting:,} preexisting")
 
         if classify_input:
             t0 = time.time()
@@ -145,21 +147,19 @@ async def main() -> None:
     if not args.skip_summary:
         summary_input = []
         for r in rows:
-            has_zh = bool(r.get("summary_zh"))
-            has_en = bool(r.get("summary_en"))
-            # force 时全部重跑；否则只要 zh 或 en 缺一就要跑
-            if not args.force_summary and has_zh and has_en:
+            if not args.force_summary and summary_is_complete(r):
                 continue
             abs_ = (r.get("abstract_excerpt") or "").strip()
             if not abs_:
                 continue
             paper = {"id": r["id"], "title": r.get("title", ""), "abstract": abs_}
-            # 把已有翻译塞进去，避免 _already_done 在 llm_summarize 内部判 paper 双语已齐
-            # 误判跳过 (我们 force 模式已处理；非 force 模式这里就是缺一)
+            if not args.force_summary:
+                paper.update({field: r.get(field) for field in SUMMARY_FIELDS})
             summary_input.append(paper)
         if args.limit:
             summary_input = summary_input[:args.limit]
-        print(f"\n[summary] {len(summary_input):,} papers (skipped {len(rows) - len(summary_input)} complete/no-abs)"
+        preexisting = sum(summary_is_complete(row) for row in rows)
+        print(f"\n[summary] {len(summary_input):,} papers queued, {preexisting:,} preexisting"
               + (" [FORCE]" if args.force_summary else ""))
 
         if summary_input:
@@ -167,15 +167,12 @@ async def main() -> None:
             await summarize_papers_async(summary_input)
             print(f"[summary] done in {time.time() - t0:.0f}s")
             for p in summary_input:
-                if not (p.get("summary_zh") or p.get("summary_en")):
+                if not summary_is_complete(p):
                     continue
-                upd = updates_by_id.setdefault(p["id"], _make_upd(p["id"]))
-                if p.get("summary_zh"):
-                    upd["summary_zh"] = p["summary_zh"]
-                if p.get("summary_en"):
-                    upd["summary_en"] = p["summary_en"]
-                upd["insights"] = p.get("insights") or []
-                upd["insights_en"] = p.get("insights_en") or []
+                previous = row_by_id[p["id"]]
+                changes = {field: p[field] for field in SUMMARY_FIELDS if p[field] != previous.get(field)}
+                if changes:
+                    updates_by_id.setdefault(p["id"], _make_upd(p["id"])).update(changes)
     else:
         print("[summary] skipped")
 

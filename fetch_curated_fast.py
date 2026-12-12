@@ -54,6 +54,7 @@ except ImportError:
 # ── 可选：复用 cleaning 模块进行二次领域/任务标注 ──────────────────────────
 sys.path.insert(0, os.path.dirname(__file__))
 try:
+    from cleaning.llm_runtime import LLMRunError, get_llm_api_keys
     from cleaning import (
         check_domains_all,
         tag_tasks_all,
@@ -868,7 +869,7 @@ async def run(
     all_papers = list(existing.values())
     if dry_run:
         print("\n[C] 跳过 LLM 分类（dry-run）")
-    elif not os.environ.get("NO_LLM_CLASSIFY") and os.environ.get("LLM_API_KEY"):
+    elif HAS_CLEANING and not os.environ.get("NO_LLM_CLASSIFY") and get_llm_api_keys():
         try:
             from cleaning.llm_classify import classify_papers_with_llm_async
 
@@ -892,10 +893,15 @@ async def run(
                 if pinned:
                     merged = sorted(set(p.get("_domains") or []) | set(pinned))
                     p["_domains"] = merged
+        except LLMRunError:
+            raise
         except Exception as e:
-            print(f"[warn] LLM 分类失败，保留原有标签: {e}")
+            print(f"[warn] LLM 分类失败，保留原有标签 ({type(e).__name__})")
     else:
-        reason = "NO_LLM_CLASSIFY=1" if os.environ.get("NO_LLM_CLASSIFY") else "未设置 LLM_API_KEY"
+        if os.environ.get("NO_LLM_CLASSIFY"):
+            reason = "NO_LLM_CLASSIFY=1"
+        else:
+            reason = "未设置 LLM_API_KEY(S)" if HAS_CLEANING else "cleaning 模块未找到"
         print(f"\n[C] 跳过 LLM 分类（{reason}）")
 
     # ── 统计摘要 ─────────────────────────────────────────────────────────────

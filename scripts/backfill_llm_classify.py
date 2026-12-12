@@ -22,6 +22,7 @@ from typing import Dict, List
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from cleaning.llm_classify import classify_papers_with_llm_async
+from cleaning.llm_runtime import get_llm_api_keys
 from fetch_curated_fast import ALL_VENUES, S2_VENUES
 
 
@@ -32,8 +33,8 @@ async def main() -> None:
     ap.add_argument("--dry-run", action="store_true", help="不写回文件")
     args = ap.parse_args()
 
-    if not os.environ.get("LLM_API_KEY"):
-        print("ERROR: LLM_API_KEY not set", file=sys.stderr)
+    if not get_llm_api_keys():
+        print("ERROR: LLM_API_KEY(S) not set", file=sys.stderr)
         sys.exit(1)
 
     with open(args.input, encoding="utf-8") as f:
@@ -58,7 +59,7 @@ async def main() -> None:
     t0 = time.time()
     await classify_papers_with_llm_async(llm_input)
     elapsed = time.time() - t0
-    print(f"LLM phase done in {elapsed:.1f}s ({len(llm_input) / max(elapsed, 1):.1f} papers/s)")
+    print(f"LLM phase done in {elapsed:.1f}s")
 
     # 合并 venue 强信号到 LLM 结果
     merged_count = 0

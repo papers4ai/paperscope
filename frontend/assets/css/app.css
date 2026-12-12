@@ -228,6 +228,45 @@ body::before {
   -webkit-backdrop-filter: blur(12px);
 }
 .sidebar section { margin-bottom: 18px; }
+#research-directions button, .direction-results button {
+  padding: 4px 8px;
+  border: 1px solid var(--surface-border);
+  border-radius: 7px;
+  background: var(--surface-bg);
+  color: var(--text);
+  font: inherit;
+  font-size: .75rem;
+  cursor: pointer;
+}
+#research-directions button:disabled { opacity: .55; cursor: default; }
+.direction-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+#direction-form input, #direction-form textarea {
+  width: 100%;
+  padding: 6px;
+  border: 1px solid var(--surface-border);
+  border-radius: 7px;
+  background: var(--surface-bg);
+  color: var(--text);
+  font: inherit;
+  font-size: .8rem;
+}
+#direction-form input:focus, #direction-form textarea:focus { border-color: var(--accent); }
+.direction-notice, .direction-match {
+  font-size: .75rem;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+.direction-notice:empty { display: none; }
+.direction-results {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--surface-border);
+  border-radius: 8px;
+  color: var(--text-secondary);
+  font-size: .82rem;
+  overflow-wrap: anywhere;
+}
+.direction-results button { margin-inline-start: 8px; }
 .sidebar h3 {
   margin: 0 0 8px; font-size: 11px; text-transform: uppercase;
   color: var(--text-muted); letter-spacing: .08em; font-weight: 700;

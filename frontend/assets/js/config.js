@@ -1,7 +1,15 @@
-// 前端运行时配置。部署时在 GitHub Pages 的 _config 或自定义构建步骤注入。
-// 本地开发: 复制本文件到 config.local.js 并填入真实值。
-export const SUPABASE_URL = window.__PAPERSCOPE_CONFIG__?.SUPABASE_URL || "";
-export const SUPABASE_ANON_KEY = window.__PAPERSCOPE_CONFIG__?.SUPABASE_ANON_KEY || "";
+// GitHub Pages supplies the published config. Local previews opt into a test project.
+let config = window.__PAPERSCOPE_CONFIG__;
+if (!config && ["localhost", "127.0.0.1", "[::1]"].includes(window.location?.hostname)) {
+  try {
+    const response = await fetch(new URL("../../data/config.local.json", import.meta.url), { cache: "no-store" });
+    if (response.ok) config = await response.json();
+  } catch (error) {
+    console.warn("Local Supabase configuration is unavailable", error);
+  }
+}
+export const SUPABASE_URL = config?.SUPABASE_URL || "";
+export const SUPABASE_ANON_KEY = config?.SUPABASE_ANON_KEY || "";
 
 // 供详情面板 fallback 使用（Supabase 没存完整摘要）
 export const S2_PAPER_API = "https://api.semanticscholar.org/graph/v1/paper";

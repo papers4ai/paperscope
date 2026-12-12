@@ -35,6 +35,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from backend.scrapers.arxiv_scraper import fetch_by_categories, DEFAULT_CATEGORIES
 from backend.pipeline.classify import enrich_many_async
+from cleaning.llm_runtime import get_llm_api_keys
 
 
 def out_path(date_from: str, date_to: str) -> str:
@@ -54,8 +55,8 @@ async def main() -> None:
     ap.add_argument("--output", default=None, help="自定义输出路径")
     args = ap.parse_args()
 
-    if not os.environ.get("LLM_API_KEY"):
-        print("ERROR: LLM_API_KEY not set", file=sys.stderr)
+    if not get_llm_api_keys():
+        print("ERROR: LLM_API_KEY(S) not set", file=sys.stderr)
         sys.exit(1)
 
     cats = args.categories.split(",") if args.categories else None

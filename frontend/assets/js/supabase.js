@@ -1,9 +1,13 @@
 // 轻量 Supabase REST 封装 (避免引入完整 SDK，保持前端体积小)。
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js?v=20261212b";
 
 // ==================== Auth ====================
 
 const AUTH_STORAGE_KEY = "paperscope_session";
+const AUTH_REFRESH_BUFFER_SECONDS = 30;
+const authListeners = new Set();
+let authAttempt = 0;
+let pendingRefresh = null;
 
 /** 从 localStorage 读取当前 session */
 export function getStoredSession() {
@@ -15,25 +19,151 @@ export function getStoredSession() {
 /** 持久化 session */
 function saveSession(session) {
   if (session) {
-    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(session));
+    const expiresAt = sessionExpiresAt(session) || Date.now() / 1000 + Number(session.expires_in || 0);
+    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ ...session, expires_at: expiresAt }));
   } else {
     localStorage.removeItem(AUTH_STORAGE_KEY);
   }
-  _notifyAuthChange(session ? session.user : null);
+  notifyAuthChange(session?.user ?? null);
 }
 
-/** 内部 auth 状态变更通知 */
-const _authListeners = [];
-function _notifyAuthChange(user) {
-  _authListeners.forEach(fn => fn(user));
+function notifyAuthChange(user) {
+  authListeners.forEach(callback => callback(user));
 }
 
-/** 注册 auth 状态变更回调（用户登入/登出时触发） */
+/** 注册 auth 状态变更回调，并立即读取当前用户。 */
 export function onAuthStateChange(callback) {
-  _authListeners.push(callback);
-  // 立即触发一次，传递当前状态
-  const sess = getStoredSession();
-  callback(sess ? sess.user : null);
+  authListeners.add(callback);
+  callback(getStoredSession()?.user ?? null);
+  return () => authListeners.delete(callback);
+}
+
+window.addEventListener("storage", event => {
+  if (event.storageArea !== localStorage || (event.key !== AUTH_STORAGE_KEY && event.key !== null)) return;
+  if (event.key === null || sessionUserId(event.oldValue) !== sessionUserId(event.newValue)) authAttempt++;
+  notifyAuthChange(getStoredSession()?.user ?? null);
+});
+
+function sessionUserId(storedValue) {
+  try {
+    return JSON.parse(storedValue)?.user?.id;
+  } catch {
+    return undefined;
+  }
+}
+
+function sessionExpiresAt(session) {
+  if (Number(session.expires_at) > 0) return Number(session.expires_at);
+  // 支持旧版本存储的会话。JWT 中的 exp 仅用于决定何时请求续期。
+  try {
+    const payload = session.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    return Number(JSON.parse(atob(payload)).exp) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function supabaseError(status, code, message) {
+  return Object.assign(new Error(message), { status, code });
+}
+
+export async function readSupabaseError(response) {
+  const body = await response.json().catch(() => null);
+  return supabaseError(
+    response.status,
+    body?.code || body?.error_code || `HTTP_${response.status}`,
+    body?.message || body?.msg || body?.error_description || `Supabase ${response.status}`,
+  );
+}
+
+function authRequired() {
+  return supabaseError(401, "AUTH_REQUIRED", "Sign in to access your research directions.");
+}
+
+function authChanged() {
+  return supabaseError(401, "AUTH_CHANGED", "The signed-in account has changed.");
+}
+
+export function requireCurrentUser(ownerId) {
+  const session = getStoredSession();
+  if (!ownerId || !session?.user?.id || !session.access_token) throw authRequired();
+  if (session.user.id !== ownerId) throw authChanged();
+  return session;
+}
+
+export function clearRejectedUserSession(ownerId, rejectedAccessToken) {
+  if (requireCurrentUser(ownerId).access_token === rejectedAccessToken) {
+    saveSession(null);
+    throw authRequired();
+  }
+}
+
+function needsRefresh(session, rejectedAccessToken) {
+  return session.access_token === rejectedAccessToken
+    || sessionExpiresAt(session) <= Date.now() / 1000 + AUTH_REFRESH_BUFFER_SECONDS;
+}
+
+async function refreshUserSession(ownerId, rejectedAccessToken) {
+  const previous = requireCurrentUser(ownerId);
+  if (!needsRefresh(previous, rejectedAccessToken)) return;
+  if (!previous.refresh_token) {
+    saveSession(null);
+    throw authRequired();
+  }
+
+  let response;
+  try {
+    response = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: SUPABASE_ANON_KEY },
+      body: JSON.stringify({ refresh_token: previous.refresh_token }),
+    });
+  } catch {
+    requireCurrentUser(ownerId);
+    throw supabaseError(0, "NETWORK_ERROR", "Could not refresh the Supabase session.");
+  }
+
+  const result = await response.json().catch(() => null);
+  const current = requireCurrentUser(ownerId);
+  // 登出、换号或其他标签页完成续期后，丢弃旧请求的响应。
+  if (current.access_token !== previous.access_token || current.refresh_token !== previous.refresh_token) return;
+
+  if (!response.ok) {
+    if ([400, 401, 403].includes(response.status)) {
+      saveSession(null);
+      throw authRequired();
+    }
+    throw supabaseError(response.status, "AUTH_REFRESH_FAILED", "Could not refresh the Supabase session.");
+  }
+  if (!result?.access_token || !result.refresh_token || result.user?.id !== ownerId) {
+    saveSession(null);
+    throw authRequired();
+  }
+  saveSession(result);
+}
+
+export async function getCurrentUserAccessToken(ownerId, rejectedAccessToken = null) {
+  let session = requireCurrentUser(ownerId);
+  if (!needsRefresh(session, rejectedAccessToken)) return session.access_token;
+
+  if (pendingRefresh?.ownerId === ownerId && pendingRefresh.refreshToken === session.refresh_token) {
+    await pendingRefresh.promise;
+  } else {
+    // Web Locks 可在同源标签页之间协调 refresh token 的轮换。
+    const refresh = () => refreshUserSession(ownerId, rejectedAccessToken);
+    const promise = navigator.locks
+      ? navigator.locks.request(AUTH_STORAGE_KEY, refresh)
+      : refresh();
+    pendingRefresh = { ownerId, refreshToken: session.refresh_token, promise };
+    try {
+      await promise;
+    } finally {
+      if (pendingRefresh?.promise === promise) pendingRefresh = null;
+    }
+  }
+  session = requireCurrentUser(ownerId);
+  if (session.access_token === rejectedAccessToken) throw authRequired();
+  return session.access_token;
 }
 
 /**
@@ -41,6 +171,7 @@ export function onAuthStateChange(callback) {
  * @returns {user, access_token, ...}
  */
 export async function signInWithEmail(email, password) {
+  const attempt = ++authAttempt;
   const r = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
     method: "POST",
     headers: {
@@ -51,6 +182,7 @@ export async function signInWithEmail(email, password) {
   });
   const data = await r.json();
   if (!r.ok) throw new Error(data.error_description || data.msg || "登录失败");
+  if (attempt !== authAttempt) throw authChanged();
   saveSession(data);
   return data;
 }
@@ -59,6 +191,7 @@ export async function signInWithEmail(email, password) {
  * 邮箱注册
  */
 export async function signUpWithEmail(email, password) {
+  const attempt = ++authAttempt;
   // emailRedirectTo 通过 X-Redirect-To Header 传递（GoTrue REST API 规范）
   // 自动取当前页面 URL，本地 / 线上都能正确回跳
   const emailRedirectTo = window.location.origin + window.location.pathname;
@@ -73,6 +206,7 @@ export async function signUpWithEmail(email, password) {
   });
   const data = await r.json();
   if (!r.ok) throw new Error(data.error_description || data.msg || "注册失败");
+  if (attempt !== authAttempt) throw authChanged();
   if (data.access_token) saveSession(data);
   return data;
 }
@@ -91,6 +225,8 @@ export function signInWithGitHub() {
  */
 export async function signOut() {
   const sess = getStoredSession();
+  authAttempt++;
+  saveSession(null);
   if (sess?.access_token) {
     await fetch(`${SUPABASE_URL}/auth/v1/logout`, {
       method: "POST",
@@ -100,7 +236,6 @@ export async function signOut() {
       },
     }).catch(() => {});
   }
-  saveSession(null);
 }
 
 /**
@@ -109,36 +244,37 @@ export async function signOut() {
  */
 export function handleOAuthCallback() {
   // Supabase 有时用 hash（#access_token=...），有时用 query（?access_token=...）
-  const hash   = window.location.hash.slice(1);
-  const search = window.location.search.slice(1);
-  const raw    = hash || search;
-  if (!raw) return null;
-
-  const params = Object.fromEntries(
-    raw.split("&").map(p => { const [k, ...v] = p.split("="); return [k, decodeURIComponent(v.join("="))]; })
-  );
-  if (!params.access_token) return null;
+  const hash = new URLSearchParams(window.location.hash.slice(1));
+  const params = hash.has("access_token") ? hash : new URLSearchParams(window.location.search);
+  const accessToken = params.get("access_token");
+  if (!accessToken) return null;
 
   // 构造 session 对象
   const session = {
-    access_token:  params.access_token,
-    refresh_token: params.refresh_token || "",
-    token_type:    params.token_type || "bearer",
-    expires_in:    Number(params.expires_in || 3600),
+    access_token:  accessToken,
+    refresh_token: params.get("refresh_token") || "",
+    token_type:    params.get("token_type") || "bearer",
+    expires_in:    Number(params.get("expires_in") || 3600),
+    expires_at:    Number(params.get("expires_at")),
     user: null,
   };
+  const attempt = ++authAttempt;
+  saveSession(null);
+  // 清掉 URL hash / query，避免刷新后重复处理。
+  history.replaceState(null, "", window.location.pathname);
 
   // 用 access_token 拉取用户信息（hash 里不含 user 字段）
   fetch(`${SUPABASE_URL}/auth/v1/user`, {
     headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${session.access_token}` },
   })
-    .then(r => r.json())
-    .then(u => { session.user = u; saveSession(session); })
-    .catch(() => { saveSession(session); });
-
-  saveSession(session);
-  // 清掉 URL hash / query，避免刷新后重复处理
-  history.replaceState(null, "", window.location.pathname);
+    .then(r => r.ok ? r.json() : null)
+    .then(user => {
+      if (attempt === authAttempt && user?.id) {
+        session.user = user;
+        saveSession(session);
+      }
+    })
+    .catch(() => {});
   return session;
 }
 

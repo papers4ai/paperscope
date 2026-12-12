@@ -1,0 +1,45 @@
+name: Check Paperscope
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test-password
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Check browser-state regressions
+        run: node --test tests/*.test.mjs
+      - name: Check paper ingestion and indexing
+        run: |
+          python -m pip install -r requirements.txt
+          python -m unittest discover -s tests
+      - name: Verify ownership policies in a disposable database
+        env:
+          TEST_DB_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec "$TEST_DB_CONTAINER" mkdir -p /tmp/rls-check/tests /tmp/rls-check/backend/db/migrations
+          docker cp tests/directions-rls.sql "$TEST_DB_CONTAINER:/tmp/rls-check/tests/directions-rls.sql"
+          docker cp backend/db/migrations/004_add_user_research_directions.sql "$TEST_DB_CONTAINER:/tmp/rls-check/backend/db/migrations/004_add_user_research_directions.sql"
+          docker exec "$TEST_DB_CONTAINER" psql -X -U postgres -f /tmp/rls-check/tests/directions-rls.sql

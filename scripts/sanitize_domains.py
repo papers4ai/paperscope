@@ -59,7 +59,8 @@ def sanitize_cache(path: str, dry_run: bool) -> None:
         print(f"  [skip] {path}: not found")
         return
     print(f"Loading {path}...")
-    cache = json.load(open(path))
+    state = json.load(open(path))
+    cache = state["entries"] if "namespace" in state and "entries" in state else state
     print(f"  {len(cache):,} cache entries")
 
     fixed = 0
@@ -83,7 +84,7 @@ def sanitize_cache(path: str, dry_run: bool) -> None:
         return
     tmp = path + ".tmp"
     with open(tmp, "w") as f:
-        json.dump(cache, f)
+        json.dump(state, f)
     os.replace(tmp, path)
     print(f"  ✓ rewrote {path}")
 

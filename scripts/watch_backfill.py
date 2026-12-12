@@ -22,7 +22,8 @@ DEFAULT_CACHE_FILE = "output/llm_classify_cache.json"
 def read_count(cache_file: str) -> int:
     try:
         with open(cache_file, "r") as f:
-            return len(json.load(f))
+            data = json.load(f)
+            return len(data["entries"] if "namespace" in data and "entries" in data else data)
     except Exception:
         return 0
 

@@ -12,3 +12,6 @@ cache/
 frontend/data/papers_curated.json
 *.log
 .claude/
+/frontend/data/paper_index.json
+/frontend/data/papers_preview_*.json
+/frontend/data/config.local.json

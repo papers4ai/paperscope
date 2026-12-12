@@ -25,7 +25,8 @@ from typing import Dict, List
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from cleaning.llm_summarize import summarize_papers_async
+from cleaning.llm_runtime import get_llm_api_keys
+from cleaning.llm_summarize import SUMMARY_FIELDS, summarize_papers_async, summary_is_complete
 
 
 def filter_papers(papers: List[Dict], min_citations: int, days: int, take_all: bool,
@@ -57,9 +58,13 @@ async def main() -> None:
                                   "重生成单篇时配合 LLM_SUMMARY_FORCE=1 可强制刷掉旧 cache。")
     ap.add_argument("--limit", type=int, help="只跑前 N 篇（测试用）")
     ap.add_argument("--dry-run", action="store_true", help="不写盘只统计")
+    ap.add_argument("--skip-if-no-credentials", action="store_true", help="未配置 LLM 密钥时跳过")
     args = ap.parse_args()
 
-    if not os.environ.get("LLM_API_KEY") and not os.environ.get("LLM_API_KEYS"):
+    if not get_llm_api_keys():
+        if args.skip_if_no_credentials:
+            print("[llm summarize] skipped=no_credentials", flush=True)
+            return
         print("ERROR: LLM_API_KEY(S) not set", file=sys.stderr)
         sys.exit(1)
 
@@ -85,18 +90,21 @@ async def main() -> None:
         print("Nothing to do.")
         return
 
+    before = {p["id"]: {field: p.get(field) for field in SUMMARY_FIELDS} for p in candidates}
     t0 = time.time()
     await summarize_papers_async(candidates)
     elapsed = time.time() - t0
-    rate = len(candidates) / max(elapsed, 1)
-    print(f"\nLLM done in {elapsed:.0f}s ({rate:.1f} paper/s)")
-
-    # 把 summary 写回主文件（candidates 是 all_papers 的引用，原地修改后写回即可）
-    new_summaries = sum(1 for p in candidates if p.get("summary_zh"))
-    print(f"  {new_summaries:,} papers now have summary_zh")
+    completed = [
+        {"id": p["id"], **{field: p[field] for field in SUMMARY_FIELDS}}
+        for p in candidates if summary_is_complete(p)
+        and any(p[field] != before[p["id"]][field] for field in SUMMARY_FIELDS)
+    ]
+    print(f"\n{len(completed):,} changed bilingual results ready to write ({elapsed:.0f}s)")
 
     if args.dry_run:
         print("[dry-run] not writing back")
+        return
+    if not completed:
         return
 
     tmp = args.input + ".tmp"
@@ -109,12 +117,8 @@ async def main() -> None:
     if os.environ.get("SUPABASE_URL") and os.environ.get("SUPABASE_SERVICE_KEY"):
         try:
             from backend.db import upsert_papers
-            updates = [
-                {"id": p["id"], "summary_zh": p["summary_zh"], "insights": p.get("insights") or []}
-                for p in candidates if p.get("summary_zh")
-            ]
-            print(f"  Upserting {len(updates):,} papers to Supabase...")
-            n = upsert_papers(updates)
+            print(f"  Upserting {len(completed):,} papers to Supabase...")
+            n = upsert_papers(completed)
             print(f"  ✓ upserted {n:,}")
         except Exception as e:
             print(f"  [warn] Supabase upsert failed: {e}")

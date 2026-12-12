@@ -10,12 +10,19 @@ Usage:
 from __future__ import annotations
 import argparse
 import asyncio
-import os
 import sys
 from datetime import date
 
-from backend.db import upsert_papers, snapshot_stats, get_client
+from backend.db import (
+    PAPER_CLASSIFICATION_FIELDS,
+    PAPER_SUMMARY_FIELDS,
+    fetch_existing_enrichment,
+    get_client,
+    snapshot_stats,
+    upsert_papers,
+)
 from backend.pipeline.classify import enrich_many_async
+from cleaning.llm_runtime import get_llm_api_keys
 
 
 async def cmd_arxiv_daily(days: int = 3,
@@ -25,7 +32,7 @@ async def cmd_arxiv_daily(days: int = 3,
     """抓 arXiv 论文 → LLM 判定 → 只保留属于 world_model/physical_ai/medical_ai 的。
 
     使用学科类别 (cs.AI/cs.LG/cs.CV/cs.RO/cs.NE/eess.IV/q-bio.QM) 大范围拉取候选，
-    LLM 在 enrich_many_async 内部判断 _domains，本函数过滤掉 _domains 空的论文。
+    enrich_many_async 补齐 domains，本函数过滤掉 domains 为空的论文。
     """
     from backend.scrapers.arxiv_scraper import fetch_by_categories
     from datetime import datetime, timedelta, timezone
@@ -42,37 +49,61 @@ async def cmd_arxiv_daily(days: int = 3,
         print("[arxiv] FATAL: 0 candidates fetched — likely persistent 429 / network failure", flush=True)
         sys.exit(2)
 
-    papers = await enrich_many_async(papers)
+    existing_papers = fetch_existing_enrichment(
+        [paper["id"] for paper in papers], include_summaries=True
+    )
+    papers = await enrich_many_async(papers, existing_papers=existing_papers)
 
-    # LLM 判 _domains 为空 → 不属于三个领域 → 丢弃
     kept = [p for p in papers if p.get("domains")]
     dropped = len(papers) - len(kept)
-    print(f"[arxiv] after LLM filter: {len(kept)} kept, {dropped} dropped (not relevant)")
+    print(f"[arxiv] after domain filter: {len(kept)} kept, {dropped} dropped (not relevant)")
 
-    # AI 中文解读（summary_zh + insights）—— 复用 cleaning/llm_summarize
-    if (os.environ.get("LLM_API_KEY") or os.environ.get("LLM_API_KEYS")) and kept:
-        from cleaning.llm_summarize import summarize_papers_async
-        llm_input = [
+    summary_input = []
+    summary_updates = {}
+    if get_llm_api_keys() and kept:
+        from cleaning.llm_summarize import (
+            summarize_papers_async,
+            summary_is_complete,
+            summary_value_is_present,
+        )
+
+        summary_input = [
             {"id": p["id"], "title": p.get("title", ""),
              "abstract": p.get("abstract_excerpt") or ""}
             for p in kept if (p.get("abstract_excerpt") or "").strip()
+            and not summary_is_complete(existing_papers.get(p["id"], {}))
         ]
-        if llm_input:
-            print(f"[arxiv] generating AI summaries for {len(llm_input)} papers...")
-            await summarize_papers_async(llm_input)
-            id_to_sum = {p["id"]: p for p in llm_input
-                         if p.get("summary_zh") or p.get("summary_en")}
-            for p in kept:
-                hit = id_to_sum.get(p["id"])
-                if hit:
-                    p["summary_zh"] = hit.get("summary_zh", "")
-                    p["summary_en"] = hit.get("summary_en", "")
-                    p["insights"] = hit.get("insights", [])
-                    p["insights_en"] = hit.get("insights_en", [])
-            print(f"[arxiv] summaries generated for {len(id_to_sum)} papers")
+        if summary_input:
+            print(f"[arxiv] generating AI summaries for {len(summary_input)} papers...")
+            await summarize_papers_async(summary_input)
+            for result in summary_input:
+                pid = result["id"]
+                previous = existing_papers.get(pid, {})
+                updates = {
+                    field: result[field]
+                    for field in PAPER_SUMMARY_FIELDS
+                    if summary_value_is_present(result.get(field))
+                    and not summary_value_is_present(previous.get(field))
+                }
+                if updates:
+                    summary_updates[pid] = updates
 
-    n = upsert_papers(kept)
+    writes = []
+    for paper in kept:
+        pid = paper["id"]
+        previous = existing_papers.get(pid, {})
+        write = {
+            field: value
+            for field, value in paper.items()
+            if field not in PAPER_SUMMARY_FIELDS
+            and (field not in PAPER_CLASSIFICATION_FIELDS or value != previous.get(field))
+        }
+        write.update(summary_updates.get(pid, {}))
+        writes.append(write)
+    n = upsert_papers(writes)
     print(f"[arxiv] upserted {n}")
+    if summary_input:
+        print(f"[arxiv] saved summary updates for {len(summary_updates)} papers")
 
 
 async def cmd_journals_weekly(year_from: int | None = None, limit_per_venue: int = 200) -> None:

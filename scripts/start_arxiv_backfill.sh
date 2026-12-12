@@ -19,8 +19,8 @@ DATE_FROM="${2:?需要 date_from YYYY-MM-DD}"
 DATE_TO="${3:-$(date -u +%Y-%m-%d)}"
 WINDOW_DAYS="${4:-7}"
 
-if [ -z "$KEY" ]; then
-  echo "ERROR: missing LLM_API_KEY"
+if [ -z "$KEY" ] && [ -z "$LLM_API_KEYS" ]; then
+  echo "ERROR: missing LLM_API_KEY(S)"
   exit 1
 fi
 

@@ -1,7 +1,9 @@
 import { listPapers, getPaper, listVenues, fetchDashboardStats, fetchTrendingTopics,
          signInWithEmail, signUpWithEmail, signInWithGitHub, signOut,
-         onAuthStateChange, handleOAuthCallback, getStoredSession } from "./supabase.js";
-import { S2_PAPER_API, DOMAINS } from "./config.js";
+         onAuthStateChange, handleOAuthCallback, getStoredSession } from "./supabase.js?v=20261212b";
+import { S2_PAPER_API, DOMAINS } from "./config.js?v=20261212b";
+import { createResearchDirections } from "./research-directions.js?v=20261212b";
+import { createPaperCollection, createPaperShardFetcher } from "./paper-loading.js?v=20261212b";
 
 const state = {
   mode: "feed",
@@ -191,7 +193,7 @@ function renderFavModalBody() {
     return;
   }
   // 获取所有收藏论文（从缓存）
-  const allCached = [...(feedPapersCache || []), ...allCuratedCached()];
+  const allCached = [...allFeedCached(), ...allCuratedCached()];
   const seen = new Set();
   const allFav = [...favorites].map(id => {
     const found = allCached.find(p => p.id === id);
@@ -404,7 +406,9 @@ function _ensureDataVersion() {
   return __dataVersionResolved;
 }
 async function dataUrl(path) {
-  const v = await _ensureDataVersion();
+  const filename = path.startsWith("data/") ? path.slice(5) : "";
+  const indexedVersion = (await loadPaperIndex())?.revisions?.[filename];
+  const v = indexedVersion || await _ensureDataVersion();
   return `${path}?v=${encodeURIComponent(v)}`;
 }
 async function fetchData(path, opts) {
@@ -415,8 +419,18 @@ async function fetchData(path, opts) {
 // 静态 arxiv 数据 (速览模式)
 // 优先加载最近 2 年并立即返回，旧年份后台补全后回调触发重渲染
 let feedPapersCache = null;
-let _feedFullyLoaded = false;
-let _feedBgCallback = null;   // 最新一次 reload 注册的后台完成回调，覆盖式更新
+let paperIndexRequest;
+const paperPreviewCache = new Map();
+
+function loadPaperIndex() {
+  if (!paperIndexRequest) {
+    paperIndexRequest = fetch("data/paper_index.json", { cache: "no-cache", signal: AbortSignal.timeout(10000) })
+      .then(response => response.ok ? response.json() : null)
+      .then(index => index?.version === 1 ? index : null)
+      .catch(() => null);
+  }
+  return paperIndexRequest;
+}
 
 function _normalizeId(id) {
   // "2406.14806v1" → "2406.14806"；其他格式（arxiv:xxx, s2:xxx 等）不变
@@ -451,115 +465,120 @@ function _dedupeById(arr) {
   });
 }
 
-async function loadFeedPapers(onBackgroundDone) {
-  // 每次调用都更新回调，确保后台完成时执行最新 reload 的逻辑
-  if (typeof onBackgroundDone === "function") _feedBgCallback = onBackgroundDone;
+const fetchPaperShard = createPaperShardFetcher((path) =>
+  fetchData(path, { signal: AbortSignal.timeout(30000) }));
+const yearlyOrder = () => [...availableYears].sort((a, b) => b - a);
 
-  if (feedPapersCache && _feedFullyLoaded) return feedPapersCache;
-  if (feedPapersCache) return feedPapersCache; // 后台还在加载，返回已有数据
-
-  const sorted = [...availableYears].sort((a, b) => b - a);
-  const priority = sorted.slice(0, 2);   // 最新两年（随当前年份自动变化）
-  const rest     = sorted.slice(2);      // 其余旧年份
-
-  const firstBatch = await Promise.all(
-    priority.map(y => fetchData(`data/papers_${y}.json`).then(r => r.ok ? r.json() : []).catch(() => []))
-  );
-  feedPapersCache = _dedupeById(firstBatch.flat());
-
-  if (rest.length) {
-    // 逐年串行加载：每年到位后立即触发回调重渲染，用户看到数据逐步增多
-    (async () => {
-      for (const y of rest) {
-        updateLoadingMoreBanner(y);
-        const batch = await fetchData(`data/papers_${y}.json`).then(r => r.ok ? r.json() : []).catch(() => []);
-        feedPapersCache = _dedupeById([...feedPapersCache, ...batch]);
-        if (typeof _feedBgCallback === "function") _feedBgCallback();
-      }
-      _feedFullyLoaded = true;
-      if (typeof _feedBgCallback === "function") { _feedBgCallback(); _feedBgCallback = null; }
-    })();
-  } else {
-    _feedFullyLoaded = true;
+function planPaperYears(years, pathsForYear) {
+  const groups = [];
+  for (const year of years) {
+    const paths = pathsForYear(year);
+    for (let offset = 0; offset < paths.length; offset += 4) {
+      groups.push({ label: year, paths: paths.slice(offset, offset + 4) });
+    }
   }
-
-  return feedPapersCache;
+  return groups;
 }
 
-// 静态精选数据 (精选模式)
-// 按 domain × year × month 加载，缓存分领域存储，避免一次下载所有 ~220MB
-const CURATED_DOMAINS_ALL = ["world_model", "physical_ai", "medical_ai"];
-const _curatedCache = {};         // domain-key → paper[]
-const _curatedLoaded = {};        // domain-key → bool
-const _curatedBgCallback = {};    // domain-key → 最新后台完成回调
-let _curatedManifest = null;      // {domain: {year: [month, ...]}}
-
-function _mergeCurated(lists) {
-  return _dedupeById(lists.flat().map(normalizeCurated));
+const feedCollections = new Map();
+function getFeedCollection(year = "") {
+  if (!feedCollections.has(year)) {
+    feedCollections.set(year, createPaperCollection({
+      plan: async () => {
+        const index = await loadPaperIndex();
+        const years = index?.feed
+          ? Object.keys(index.feed).sort((a, b) => Number(b) - Number(a))
+          : yearlyOrder();
+        return planPaperYears(year ? years.filter(y => String(y) === year) : years,
+          y => [`data/${index?.feed?.[y] || `papers_${y}.json`}`]);
+      },
+      fetchShard: fetchPaperShard,
+      merge: (current, added) => {
+        const rows = _dedupeById([...current, ...added.filter(p => p?.id).map(normalizePaper)]);
+        if (!year) feedPapersCache = rows;
+        return rows;
+      },
+    }));
+  }
+  return feedCollections.get(year);
 }
 
-// 把所有已加载的精选缓存（按 domain 分键）拍平成一个数组，
-// 供详情面板 / 收藏弹窗 / 导出按 id 查找。
-function allCuratedCached() {
-  return Object.values(_curatedCache).flat();
+function loadFeedPapers(onUpdate) {
+  return getFeedCollection().load(onUpdate);
 }
 
-async function _loadCuratedManifest() {
-  if (_curatedManifest) return _curatedManifest;
+function allFeedCached() {
+  return [
+    ...[...feedCollections.values()].flatMap(collection => collection.getState().rows),
+    ...(paperPreviewCache.get("feed") || []),
+  ];
+}
+
+async function loadPaperPreview(key) {
+  if (paperPreviewCache.has(key)) return paperPreviewCache.get(key);
+  const index = await loadPaperIndex();
+  const filename = index?.previews?.[key];
+  if (!filename) return null;
   try {
-    _curatedManifest = await fetchData("data/papers_curated_manifest.json").then(r => r.ok ? r.json() : {});
-  } catch {
-    _curatedManifest = {};
+    const papers = await fetchPaperShard("data/" + filename);
+    const normalize = key === "feed" ? normalizePaper : normalizeCurated;
+    const rows = _dedupeById(papers.filter(p => p?.id).map(normalize));
+    paperPreviewCache.set(key, rows);
+    return rows;
+  } catch (error) {
+    console.warn("Could not load paper preview", error);
+    return null;
   }
-  return _curatedManifest;
 }
 
-function _monthFiles(domain, year, manifest) {
-  const months = (manifest[domain] && manifest[domain][String(year)]) || [];
-  return months.map(m => `data/papers_curated_${domain}_${year}_${String(m).padStart(2, "0")}.json`);
+const CURATED_DOMAINS_ALL = ["world_model", "physical_ai", "medical_ai"];
+const curatedCollections = new Map();
+let curatedManifestRequest;
+
+function allCuratedCached() {
+  return [
+    ...[...curatedCollections.values()].flatMap(collection => collection.getState().rows),
+    ...[...paperPreviewCache].flatMap(([key, rows]) => key.startsWith("curated:") ? rows : []),
+  ];
 }
 
-async function loadCuratedPapers(domain = "all", onBackgroundDone) {
-  const key = domain;
-  if (typeof onBackgroundDone === "function") _curatedBgCallback[key] = onBackgroundDone;
-
-  if (_curatedCache[key] && _curatedLoaded[key]) return _curatedCache[key];
-  if (_curatedCache[key]) return _curatedCache[key]; // 后台还在加载
-
-  const manifest = await _loadCuratedManifest();
-  const domainsToLoad = domain === "all" ? CURATED_DOMAINS_ALL : [domain];
-  const sorted = [...availableYears].sort((a, b) => b - a);
-  const priority = sorted.slice(0, 2);   // 最新两年（按月并行加载）
-  const rest     = sorted.slice(2);
-
-  const firstFiles = domainsToLoad.flatMap(d => priority.flatMap(y => _monthFiles(d, y, manifest)));
-  const firstResults = await Promise.all(
-    firstFiles.map(f => fetchData(f).then(r => r.ok ? r.json() : []).catch(() => []))
-  );
-  _curatedCache[key] = _mergeCurated(firstResults);
-
-  if (rest.length) {
-    // 旧年份逐年加载，同年内所有 domain × month 并行
-    (async () => {
-      for (const y of rest) {
-        updateLoadingMoreBanner(y);
-        const yearFiles = domainsToLoad.flatMap(d => _monthFiles(d, y, manifest));
-        const yearResults = await Promise.all(
-          yearFiles.map(f => fetchData(f).then(r => r.ok ? r.json() : []).catch(() => []))
-        );
-        _curatedCache[key] = _mergeCurated([..._curatedCache[key], ...yearResults.flat()]);
-        const cb = _curatedBgCallback[key];
-        if (typeof cb === "function") cb();
+function loadCuratedManifest() {
+  if (!curatedManifestRequest) {
+    curatedManifestRequest = fetchData("data/papers_curated_manifest.json").then(async response => {
+      if (!response.ok) throw new Error(`Curated manifest: ${response.status}`);
+      const manifest = await response.json();
+      if (!manifest || Array.isArray(manifest) || typeof manifest !== "object") {
+        throw new Error("Invalid curated manifest");
       }
-      _curatedLoaded[key] = true;
-      const cb = _curatedBgCallback[key];
-      if (typeof cb === "function") { cb(); delete _curatedBgCallback[key]; }
-    })();
-  } else {
-    _curatedLoaded[key] = true;
+      return manifest;
+    }).catch(error => {
+      curatedManifestRequest = null;
+      throw error;
+    });
   }
+  return curatedManifestRequest;
+}
 
-  return _curatedCache[key];
+function getCuratedCollection(domain, year = "") {
+  const key = domain + ":" + year;
+  if (!curatedCollections.has(key)) {
+    curatedCollections.set(key, createPaperCollection({
+      plan: async () => {
+        const manifest = await loadCuratedManifest();
+        const domains = domain === "all" ? CURATED_DOMAINS_ALL : [domain];
+        const years = [...new Set(domains.flatMap(d => Object.keys(manifest[d] || {})))]
+          .filter(y => !year || y === year).sort((a, b) => Number(b) - Number(a));
+        return planPaperYears(years, y => domains.flatMap(d =>
+          (manifest[d]?.[y] || []).map(month => ({ domain: d, month })))
+          .sort((a, b) => Number(b.month) - Number(a.month))
+          .map(({ domain: d, month }) =>
+            `data/papers_curated_${d}_${y}_${String(month).padStart(2, "0")}.json`));
+      },
+      fetchShard: fetchPaperShard,
+      merge: (current, added) => _dedupeById([...current, ...added.filter(p => p?.id).map(normalizeCurated)]),
+    }));
+  }
+  return curatedCollections.get(key);
 }
 
 function normalizeCurated(p) {
@@ -607,7 +626,8 @@ async function renderVenuePicker(domain) {
   document.querySelectorAll(".vpd-btn").forEach(b =>
     b.classList.toggle("active", b.dataset.domain === domain));
 
-  const catalog = await loadVenuesByDomain();
+  const [catalog, index] = await Promise.all([loadVenuesByDomain(), loadPaperIndex()]);
+  if (state.mode !== "curated" || state.domain !== domain) return;
   if (domain === "all") {
     body.innerHTML = `<div class="vpc-hint">${t('selectDomainHint')}</div>`;
     return;
@@ -615,13 +635,8 @@ async function renderVenuePicker(domain) {
 
   const domains = [domain];
 
-  // 取本地精选数据中各 venue 篇数
-  let counts = {};
-  try {
-    const all = await loadCuratedPapers();
-    const pool = domain === "all" ? all : all.filter(p => (p._domains||[]).includes(domain));
-    pool.forEach(p => { if (p.venue) counts[p.venue] = (counts[p.venue] || 0) + 1; });
-  } catch {}
+  // Counts are independent of paper loading.
+  const counts = index?.venue_counts?.[domain] || {};
 
   let html = "";
   domains.forEach(d => {
@@ -715,10 +730,6 @@ function showLoadingMoreBanner(year) {
   el.textContent = _loadingBannerText(year);
   $("#paper-list").after(el);
 }
-function updateLoadingMoreBanner(year) {
-  const el = document.getElementById("loading-more-banner");
-  if (el) el.textContent = _loadingBannerText(year);
-}
 function _loadingBannerText(year) {
   return year
     ? (currentLang === "zh" ? `⏳ 正在加载 ${year} 年数据…` : `⏳ Loading ${year} papers…`)
@@ -732,6 +743,7 @@ function removeLoadingMoreBanner() {
 let paperPage = 0;
 const PAPER_PAGE_SIZE = 30;
 let _paperListFull = []; // 当前已过滤的完整列表（不含切片）
+let paperLoadStatus = "ready";
 
 function render(papers) {
   // 同 banner 的 race guard：当前不在论文 mode 时丢弃 render，避免老 reload
@@ -748,7 +760,12 @@ function renderPaperPage() {
   const list = $("#paper-list");
   const pagination = $("#paper-pagination");
   if (!_paperListFull.length) {
-    list.innerHTML = `<div class="loading">${t('noPapers')}</div>`;
+    const message = paperLoadStatus === "loading"
+      ? (currentLang === "zh" ? "正在加载论文…" : "Loading papers…")
+      : paperLoadStatus === "partial"
+        ? (currentLang === "zh" ? "已加载的论文暂无匹配。" : "No matches in the papers loaded so far.")
+        : t("noPapers");
+    list.innerHTML = `<div class="loading">${message}</div>`;
     if (pagination) pagination.innerHTML = "";
     return;
   }
@@ -883,11 +900,13 @@ function paperCard(p) {
   }).join("");
   const typeBadge = n.type ? `<span class="paper-type ${esc(n.type)}">${esc(n.type)}</span>` : "";
   const fav = favorites.has(p.id);
+  const matchingKeyword = researchDirections.keywordFor(p);
 
   return `<article class="paper-card domain-${primaryDomain}" data-id="${p.id}">
     <button class="fav-btn${fav ? " active" : ""}" data-fav="${p.id}" title="收藏">${fav ? "★" : "☆"}</button>
     <div class="paper-domains">${domainBadges}${typeBadge}</div>
     <h3 class="paper-title">${esc(p.title)}</h3>
+    ${matchingKeyword ? `<p class="direction-match">${researchDirections.matchLabel()} · ${esc(matchingKeyword)}</p>` : ""}
     <div class="paper-meta">
       ${p.venue ? `<span class="venue-badge tier-${tierCls}">${esc(p.venue)}</span>` : ""}
       ${n.dateStr ? `<span class="paper-date" title="发表日期">📅 ${esc(n.dateStr.slice(0, 10))}</span>` : (p.year ? `<span>${p.year}</span>` : "")}
@@ -922,13 +941,13 @@ async function openDetail(id) {
 
   let paper = null;
   // 先在本地缓存查找（速览模式）
-  if (state.mode === "feed" && feedPapersCache) {
-    paper = feedPapersCache.find(x => x.id === id) || null;
+  if (state.mode === "feed") {
+    paper = _paperListFull.find(x => x.id === id) || allFeedCached().find(x => x.id === id) || null;
     if (paper) paper = normalizePaper(paper);
   }
   // 精选模式：从精选缓存查找（_curatedCache 按 domain 分键，这里跨所有已加载领域找）
   if (!paper && state.mode === "curated") {
-    const raw = allCuratedCached().find(x => x.id === id) || null;
+    const raw = _paperListFull.find(x => x.id === id) || allCuratedCached().find(x => x.id === id) || null;
     if (raw) paper = normalizePaper(raw);
   }
   // 兜底：尝试 Supabase（feed 模式且本地未命中）
@@ -1008,6 +1027,7 @@ let radarData = {};           // { world_model: {points, scores}, ... }
 let comparisonData = [];      // [{topic, domain, count}, ...]
 let predictionsData = [];     // [{topic, domain, count, share_pct, icon, keywords}, ...]
 let taskMeta = {};            // { Task: {zh, en} }
+let publishedTaskCounts = null;
 let domainTasks = {           // fallback
   world_model: ["VidGen", "NeRF", "MBRL", "Sim2Real", "EmbodiedWM", "Predictive"],
   physical_ai: ["PINN", "NeuralOp", "Embodied", "RobotLearn", "FluidSim", "Climate", "3DRecon"],
@@ -1057,12 +1077,13 @@ function renderYearControls(years) {
 
 async function loadStaticData() {
   try {
-    const [tr, tm, meta] = await Promise.all([
+    const [tr, tm, meta, index] = await Promise.all([
       fetchData("data/trending.json").then(r => r.ok ? r.json() : null),
       fetchData("data/task_meta.json").then(r => r.ok ? r.json() : null),
       // meta.json 的 last_updated 用作所有数据的版本号，但 meta.json 本身要绕缓存
       // (走 _ensureDataVersion 内部的 ?_=Date.now() 路径)
       _ensureDataVersion().then(() => fetch("data/meta.json?_=" + Date.now())).then(r => r.ok ? r.json() : null),
+      loadPaperIndex(),
     ]);
     if (tr?.trends) trendingData = tr.trends;
     if (tr?.hot_topics) hotTopicsData = tr.hot_topics;
@@ -1072,8 +1093,10 @@ async function loadStaticData() {
     if (tr?.stats)  { renderStats(tr.stats); renderTrends(tr.stats.trends); }
     if (tm?.tasks) taskMeta = tm.tasks;
     if (tm?.domain_tasks && Object.keys(tm.domain_tasks).length) domainTasks = tm.domain_tasks;
-    if (meta?.years?.length) {
-      availableYears = meta.years.filter(y => y <= _currentYear);
+    publishedTaskCounts = index?.task_counts || null;
+    const years = index?.feed ? Object.keys(index.feed).map(Number) : meta?.years;
+    if (years?.length) {
+      availableYears = years.filter(y => y <= _currentYear).sort((a, b) => a - b);
       renderYearControls(availableYears);
     }
     const footerEl = document.getElementById("footer-last-updated");
@@ -1370,11 +1393,17 @@ function renderSubdomain() {
   sec.hidden = false;
   const d = state.domain;
   const meta = DOMAINS[d] || {};
-  const papers = feedPapersCache || [];
+  const indexedTasks = publishedTaskCounts?.[d];
   const weekAgo = Date.now() - 7 * 864e5;
   const tasks = domainTasks[d] || [];
-  const pool = papers.filter(p => (p._domains || []).includes(d));
+  const pool = indexedTasks ? [] : (feedPapersCache || []).filter(p => (p._domains || []).includes(d));
   const items = tasks.map(task => {
+    if (indexedTasks) {
+      const published = indexedTasks[task];
+      const fresh = Object.entries(published?.recent || {}).reduce((total, [date, count]) =>
+        total + (Date.parse(date) >= weekAgo ? count : 0), 0);
+      return { task, total: published?.total || 0, fresh };
+    }
     let total = 0, fresh = 0;
     pool.forEach(p => {
       if ((p._tasks || []).includes(task)) {
@@ -1419,6 +1448,7 @@ function applyCuratedFilters(papers) {
     if (s.paperType.length && !s.paperType.includes(p.type)) return false;
     if (s.hasCode && !p.has_code) return false;
     if (s.favorites && !favorites.has(p.id)) return false;
+    if (researchDirections.hasSelection() && !researchDirections.keywordFor(p)) return false;
     if (q) {
       const hay = (p.title + " " + (p.authors||[]).join(" ")).toLowerCase();
       if (!hay.includes(q)) return false;
@@ -1445,6 +1475,7 @@ function applyFeedFilters(papers) {
     if (s.hasCode && !n.hasCode) return false;
     if (s.task && !n.tasks.includes(s.task)) return false;
     if (s.favorites && !favorites.has(p.id)) return false;
+    if (researchDirections.hasSelection() && !researchDirections.keywordFor(p)) return false;
     if (q) {
       const hay = (p.title + " " + n.authors.join(" ") + " " + n.abs).toLowerCase();
       if (!hay.includes(q)) return false;
@@ -1460,9 +1491,43 @@ function applyFeedFilters(papers) {
 
 // ========== 加载数据 ==========
 let feedTotal = 0;
+let paperViewGeneration = 0;
+const openedHistory = new Set();
+
+function getActivePaperCollection() {
+  if (state.mode === "feed") return getFeedCollection(state.year);
+  if (state.mode === "curated") return getCuratedCollection(state.domain, state.year);
+  return null;
+}
+
+function needsPaperHistory() {
+  return openedHistory.has(state.mode) || researchDirections.hasSelection() || state.year ||
+    state.month || state.search || state.venue || state.task || state.paperType.length ||
+    state.hasCode || state.favorites || state.sortBy !== "published_at" ||
+    (state.mode === "feed" && state.domain !== "all");
+}
+
+function showPaperPreviewBanner(show) {
+  $("#paper-preview").hidden = !show;
+  $("#paper-preview-label").textContent = currentLang === "zh" ? "当前显示近期论文" : "Showing recent papers";
+  $("#paper-load-history").textContent = currentLang === "zh" ? "加载历史论文" : "Load historical papers";
+}
+
+$("#paper-load-history").addEventListener("click", () => {
+  openedHistory.add(state.mode);
+  void reload();
+});
+
 async function reload() {
   // 任何主动 reload（切 mode / 改筛选 / 换排序 / 搜索 / 换 domain）都回到第一页
   paperPage = 0;
+  const generation = ++paperViewGeneration;
+  const isCurrent = () => generation === paperViewGeneration;
+  const collection = getActivePaperCollection();
+  showPaperPreviewBanner(false);
+  researchDirections.showInView(!!collection);
+  researchDirections.reportResults(collection ? { count: null, status: "loading" } : null);
+  $("#paper-pagination").replaceChildren();
   try {
     if (state.mode === "trending") {
       document.body.classList.remove("mode-deadlines");
@@ -1508,38 +1573,51 @@ async function reload() {
         : (currentLang === "zh" ? "加载中..." : "Loading…");
       $("#paper-list").innerHTML = `<div class="loading">${_loadingHint}</div>`;
 
-      if (state.mode === "feed") {
-        const all = (await loadFeedPapers(() => {
-          if (state.mode === "feed") {
-            const f2 = applyFeedFilters(feedPapersCache.map(normalizePaper));
-            feedTotal = f2.length;
-            render(f2);   // 分页交给 render 内部处理
-            if (_feedFullyLoaded) removeLoadingMoreBanner();
+      if (collection) {
+        const isFeed = state.mode === "feed";
+        const filter = isFeed ? applyFeedFilters : applyCuratedFilters;
+        const previewKey = isFeed ? "feed" : `curated:${state.domain}`;
+        const needsHistory = needsPaperHistory();
+        const preview = needsHistory ? paperPreviewCache.get(previewKey) : await loadPaperPreview(previewKey);
+        if (!isCurrent()) return;
+        if (preview?.length && !needsHistory) {
+          paperLoadStatus = "ready";
+          render(filter(preview));
+          researchDirections.reportResults(null);
+          removeLoadingMoreBanner();
+          showPaperPreviewBanner(true);
+          return;
+        }
+        let lastRows;
+        let lastStatus;
+        const update = ({ rows, status, label }) => {
+          if (!isCurrent()) return;
+          if (rows !== lastRows || status !== lastStatus) {
+            lastRows = rows;
+            lastStatus = status;
+            paperLoadStatus = status;
+            const filtered = filter(rows.length || status !== "loading" ? rows : preview || []);
+            if (isFeed) feedTotal = filtered.length;
+            render(filtered);
+            if (isFeed && !publishedTaskCounts && status === "ready") renderSubdomain();
+            researchDirections.reportResults({ count: filtered.length, status });
           }
-        })).map(normalizePaper);
-        const filtered = applyFeedFilters(all);
-        feedTotal = filtered.length;
-        render(filtered);
-        if (!_feedFullyLoaded) showLoadingMoreBanner();
-      } else if (state.mode === "curated") {
-        const _curDomain = state.domain;
-        const all = await loadCuratedPapers(_curDomain, () => {
-          if (state.mode === "curated" && state.domain === _curDomain) {
-            const f2 = applyCuratedFilters(_curatedCache[_curDomain]);
-            render(f2);
-            if (_curatedLoaded[_curDomain]) removeLoadingMoreBanner();
-          }
-        });
-        const filtered = applyCuratedFilters(all);
-        render(filtered);
-        if (!_curatedLoaded[state.domain]) showLoadingMoreBanner();
+          if (status === "loading" && !researchDirections.hasSelection()) showLoadingMoreBanner(label);
+          else removeLoadingMoreBanner();
+        };
+        await collection.load(update);
+        update(collection.getState());
       } else {
         const papers = await listPapers(state);
-        render(papers);
+        if (isCurrent()) {
+          paperLoadStatus = "ready";
+          render(papers);
+        }
       }
     }
   } catch (e) {
-    if (state.mode !== "trending" && state.mode !== "deadlines") {
+    if (isCurrent() && state.mode !== "trending" && state.mode !== "deadlines") {
+      researchDirections.reportResults(null);
       $("#paper-list").innerHTML = `<div class="loading">加载失败: ${esc(e.message)}</div>`;
     }
   }
@@ -2083,7 +2161,7 @@ $("#fav-clear").addEventListener("click", () => {
 });
 // ── 导出工具函数 ──────────────────────────────────────────────────────────
 function getFavItems() {
-  const allCached = [...(feedPapersCache || []), ...allCuratedCached()];
+  const allCached = [...allFeedCached(), ...allCuratedCached()];
   const seen = new Set();
   return [...favorites]
     .map(id => allCached.find(p => p.id === id))
@@ -2187,26 +2265,53 @@ favExportMenu.addEventListener("click", (e) => {
 
 const authModal   = $("#auth-modal");
 const authBtnEl   = $("#btn-auth");
+const researchDirections = createResearchDirections({
+  root: $("#research-directions"),
+  results: $("#direction-results"),
+  language: () => currentLang,
+  onSignIn: () => authBtnEl.click(),
+  onSelect: () => void reload(),
+  onRetry: () => void getActivePaperCollection()?.retry(),
+});
 
 /** 打开 / 关闭 Auth Modal */
 function openAuthModal()  { authModal.hidden = false; document.body.style.overflow = "hidden"; }
 function closeAuthModal() { authModal.hidden = true;  document.body.style.overflow = ""; }
 
+function setAuthAvatar(container, user) {
+  const rawUrl = user.user_metadata?.avatar_url;
+  if (typeof rawUrl === "string" && rawUrl) {
+    try {
+      const url = new URL(rawUrl);
+      if (url.protocol === "https:") {
+        const image = document.createElement("img");
+        image.src = url.href;
+        image.alt = "";
+        image.referrerPolicy = "no-referrer";
+        container.replaceChildren(image);
+        return;
+      }
+    } catch {
+      // Fall back to the default avatar when profile metadata is malformed.
+    }
+  }
+  container.textContent = "👤";
+}
+
 // 更新顶栏按钮外观
 function updateAuthButton(user) {
   if (user) {
-    const avatarUrl = user.user_metadata?.avatar_url || "";
-    const email     = user.email || user.user_metadata?.email || "已登录";
-    const shortName = email.split("@")[0].slice(0, 12);
+    const email = String(user.email || user.user_metadata?.email || "已登录");
+    const name = document.createElement("span");
+    name.textContent = email.split("@")[0].slice(0, 12);
+    const avatar = document.createElement("span");
+    avatar.className = "btn-avatar";
+    setAuthAvatar(avatar, user);
     authBtnEl.classList.add("logged-in");
-    authBtnEl.innerHTML = `
-      <span class="btn-avatar">
-        ${avatarUrl ? `<img src="${avatarUrl}" alt="">` : "👤"}
-      </span>
-      <span>${shortName}</span>`;
+    authBtnEl.replaceChildren(avatar, name);
   } else {
     authBtnEl.classList.remove("logged-in");
-    authBtnEl.innerHTML = "登录";
+    authBtnEl.textContent = t("login");
   }
 }
 
@@ -2220,10 +2325,11 @@ function ensureAuthDisplay() {
 
 // 监听 auth 状态变化
 onAuthStateChange(user => {
-  updateAuthButton(user);
-  // 若 modal 已打开且用户已登录 → 切换到已登录视图
-  if (user && !authModal.hidden) {
-    showLoggedInView(user);
+  researchDirections.setOwner(user);
+  updateAuthButton(user?.id ? user : null);
+  if (!authModal.hidden) {
+    if (user?.id) showLoggedInView(user);
+    else showLoginView();
   }
 });
 
@@ -2319,10 +2425,8 @@ function showLoggedInView(user) {
   document.querySelector(".auth-divider").style.display = "none";
   $("#auth-github").style.display = "none";
 
-  const avatarUrl = user.user_metadata?.avatar_url || "";
   const email = user.email || user.user_metadata?.email || "已登录";
-  const avatarEl = $("#auth-avatar");
-  avatarEl.innerHTML = avatarUrl ? `<img src="${avatarUrl}" alt="">` : "👤";
+  setAuthAvatar($("#auth-avatar"), user);
   $("#auth-user-email").textContent = email;
   $("#auth-logged-in").classList.remove("hidden");
 }
@@ -2566,6 +2670,9 @@ function toggleLanguage() {
   setLanguage(newLang);
   updateLangButton();
   document.documentElement.lang = newLang;
+  researchDirections.redraw();
+  if (getActivePaperCollection() && researchDirections.hasSelection()) renderPaperPage();
+  showPaperPreviewBanner(!$("#paper-preview").hidden);
   // Re-render JS-built sections so dynamic t() calls pick up the new language
   renderSubdomain();
   if (hotDomain) renderHotTopics(hotDomain);

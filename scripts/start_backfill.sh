@@ -12,8 +12,8 @@
 set -e
 
 KEY="${1:-$LLM_API_KEY}"
-if [ -z "$KEY" ]; then
-  echo "ERROR: missing LLM_API_KEY"
+if [ -z "$KEY" ] && [ -z "$LLM_API_KEYS" ]; then
+  echo "ERROR: missing LLM_API_KEY(S)"
   echo "Usage: bash $0 <LLM_API_KEY>"
   exit 1
 fi
