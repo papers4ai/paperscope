@@ -1,21 +1,22 @@
 import {
   listResearchDirections, createResearchDirection, updateResearchDirection, deleteResearchDirection,
-} from "./research-directions-api.js?v=20261212d";
+} from "./research-directions-api.js?v=20261212e";
 
 function normalizeKeyword(value) {
   return String(value ?? "").normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
 }
 
-export function parseDirection(name, keywordText) {
+export function parseDirection(name, keywordText, { semanticEnabled = false } = {}) {
   const trimmed = name.trim();
   if ([...trimmed].length < 1 || [...trimmed].length > 50) throw new Error("invalidName");
+  const keywordError = semanticEnabled ? "invalidSemanticKeywords" : "invalidKeywords";
   const unique = new Map();
   for (const keyword of keywordText.split(/[,，、\n]/).map(word => word.trim()).filter(Boolean)) {
-    if ([...keyword].length > 80) throw new Error("invalidKeywords");
+    if ([...keyword].length > 80) throw new Error(keywordError);
     const key = normalizeKeyword(keyword);
     if (!unique.has(key)) unique.set(key, keyword);
   }
-  if (unique.size < 1 || unique.size > 20) throw new Error("invalidKeywords");
+  if ((!semanticEnabled && unique.size < 1) || unique.size > 20) throw new Error(keywordError);
   return { name: trimmed, keywords: [...unique.values()] };
 }
 
@@ -39,38 +40,56 @@ const COPY = {
     add: "Add", edit: "Edit", delete: "Delete", retry: "Retry",
     save: "Save", cancel: "Cancel", name: "Name", keywords: "Keywords",
     hint: "Separate keywords with commas or new lines. Any one can match.",
-    loading: "Loading directions…", empty: "Add a direction to follow papers by keyword.",
+    semanticHint: "Optional hints for the model. Separate keywords with commas or new lines.",
+    semantic: "AI semantic matching", literal: "Keyword matching",
+    semanticDisclosure: "When enabled, Paperscope sends this direction's name and keyword hints along with public paper titles and abstract excerpts to the configured AI model provider.",
+    loading: "Loading directions…", empty: "Add a direction to find relevant papers.",
     failed: "Could not load directions.", saveFailed: "Could not save. Try again.",
     deleteFailed: "Could not delete. Try again.", duplicate: "A direction with that name already exists.",
     reconcileFailed: "Could not refresh directions. Try again to check the latest version.",
     conflict: "This direction changed since you started editing. Your draft is still in the form.",
-    latest: "The latest saved name is “{name}” and its keywords are {keywords}.",
+    latest: "The latest saved name is “{name}” and its keywords are {keywords}. Matching mode is {mode}.",
     replaceWithDraft: "Replace with my draft", deleted: "This direction has already been deleted.",
     invalidName: "Use a name of 1–50 characters.",
     invalidKeywords: "Enter 1–20 keywords, up to 80 characters each.",
+    invalidSemanticKeywords: "Enter up to 20 keywords, with up to 80 characters each.",
     expired: "Your session expired. Sign in again.",
     confirm: "Delete “{name}”?", match: "Matched keyword",
     matches: "{name} · {count} matches in this view",
     scanning: "Loading older papers…", partial: "Some paper files could not be loaded.",
+    semanticScanning: "Loading AI matches…",
+    semanticPending: "Waiting for AI matching.",
+    semanticPartial: "AI matching is still in progress. Showing confirmed matches.",
+    semanticError: "Could not load AI matches.",
+    semanticCurated: "Semantic results in Publications cover papers with matched arXiv IDs.",
   },
   zh: {
     heading: "我的研究方向", login: "登录后管理", all: "全部方向",
     add: "新增", edit: "编辑", delete: "删除", retry: "重试",
     save: "保存", cancel: "取消", name: "方向名称", keywords: "关键词",
     hint: "用逗号或换行分隔。标题或摘要命中任意一个词即可。",
-    loading: "正在加载研究方向…", empty: "新增方向，按关键词筛选论文。",
+    semanticHint: "可选，用于提示模型。多个关键词用逗号或换行分隔。",
+    semantic: "AI 语义匹配", literal: "关键词匹配",
+    semanticDisclosure: "开启后，Paperscope 会将此方向的名称、关键词提示，以及公开论文的标题和摘要片段发送给配置的 AI 模型服务商。",
+    loading: "正在加载研究方向…", empty: "新增方向，查找相关论文。",
     failed: "研究方向加载失败。", saveFailed: "保存失败，请重试。",
     deleteFailed: "删除失败，请重试。", duplicate: "已有同名研究方向。",
     reconcileFailed: "无法刷新研究方向，请重试以查看最新版本。",
     conflict: "编辑期间，此方向已被修改。表单中仍保留你的草稿。",
-    latest: "最新保存的名称为「{name}」，关键词为 {keywords}。",
+    latest: "最新保存的名称为「{name}」，关键词为 {keywords}，匹配方式为{mode}。",
     replaceWithDraft: "用我的草稿替换", deleted: "此研究方向已被删除。",
     invalidName: "方向名称须为 1–50 个字符。",
     invalidKeywords: "请输入 1–20 个关键词，每个最多 80 个字符。",
+    invalidSemanticKeywords: "最多可填写 20 个关键词，每个最多 80 个字符。",
     expired: "登录已过期，请重新登录。",
     confirm: "删除「{name}」？", match: "命中关键词",
     matches: "{name} · 当前视图匹配 {count} 篇",
     scanning: "正在加载历史论文…", partial: "部分论文文件加载失败。",
+    semanticScanning: "正在加载 AI 匹配结果…",
+    semanticPending: "正在等待 AI 匹配。",
+    semanticPartial: "AI 匹配仍在进行，当前显示已确认的论文。",
+    semanticError: "无法加载 AI 匹配结果。",
+    semanticCurated: "出版物的语义匹配仅覆盖具有匹配 arXiv 编号的论文。",
   },
 };
 
@@ -80,6 +99,7 @@ export function createResearchDirections({ root, results, language, onSignIn, on
   const form = get("form");
   const nameInput = get("name");
   const keywordInput = get("keywords");
+  const semanticInput = get("semantic");
   const resultText = results.querySelector("#direction-result-text");
   const retry = results.querySelector("#direction-retry");
   const strings = () => COPY[language()] || COPY.en;
@@ -101,7 +121,9 @@ export function createResearchDirections({ root, results, language, onSignIn, on
 
   function getSnapshot() {
     return {
-      directions: rows.map(({ id, name, keywords, updated_at }) => ({ id, name, keywords: [...keywords], updated_at })),
+      directions: rows.map(({ id, name, keywords, updated_at, semantic_enabled }) => ({
+        id, name, keywords: [...keywords], updated_at, semantic_enabled: semantic_enabled === true,
+      })),
       selectedId: selection?.id ?? null,
       canSelect: canSelectDirection(),
       signedIn: !!owner,
@@ -113,7 +135,7 @@ export function createResearchDirections({ root, results, language, onSignIn, on
 
   function choose(row) {
     selection = row;
-    matcher = row ? createDirectionMatcher(row.keywords) : null;
+    matcher = row && !row.semantic_enabled ? createDirectionMatcher(row.keywords) : null;
     redraw();
     onSelect();
   }
@@ -133,7 +155,7 @@ export function createResearchDirections({ root, results, language, onSignIn, on
   function redrawResults() {
     const copy = strings();
     const state = paperStatus;
-    results.hidden = !state || (!selection && state.status !== "partial");
+    results.hidden = !state || (!selection && state.status !== "partial" && state.status !== "error");
     if (results.hidden) {
       resultText.textContent = "";
       retry.hidden = true;
@@ -145,11 +167,20 @@ export function createResearchDirections({ root, results, language, onSignIn, on
       parts.push(copy.matches.replace(/\{(name|count)\}/g, (_, key) =>
         key === "name" ? selection.name : String(count)));
     }
-    if (state.status === "loading") parts.push(copy.scanning);
-    if (state.status === "partial") parts.push(copy.partial);
+    if (state.status === "loading") parts.push(state.semantic ? copy.semanticScanning : copy.scanning);
+    if (state.status === "pending") parts.push(copy.semanticPending);
+    if (state.status === "partial") parts.push(state.semantic ? copy.semanticPartial : copy.partial);
+    if (state.status === "error") parts.push(copy.semanticError);
+    if (state.semantic && state.curated) parts.push(copy.semanticCurated);
     resultText.textContent = parts.join(" · ");
-    retry.hidden = state.status !== "partial";
+    retry.hidden = !(state.status === "error" || (state.status === "partial" && !state.semantic));
     retry.textContent = copy.retry;
+  }
+
+  function redrawHint() {
+    const copy = strings();
+    keywordInput.required = !semanticInput.checked;
+    get("keyword-hint").textContent = semanticInput.checked ? copy.semanticHint : copy.hint;
   }
 
   function redraw() {
@@ -157,6 +188,7 @@ export function createResearchDirections({ root, results, language, onSignIn, on
     for (const node of root.querySelectorAll("[data-direction-text]")) {
       node.textContent = copy[node.dataset.directionText];
     }
+    redrawHint();
     get("login").hidden = !!owner;
     get("controls").hidden = !owner;
     select.replaceChildren(new Option(copy.all, ""),
@@ -177,8 +209,11 @@ export function createResearchDirections({ root, results, language, onSignIn, on
     const review = editing?.review;
     const messages = [copy[notice] || defaultNotices[listState]];
     if (review) {
-      messages.push(copy.latest.replace(/\{(name|keywords)\}/g, (_, key) =>
-        key === "name" ? review.name : review.keywords.join(", ")));
+      const saved = {
+        name: review.name, keywords: review.keywords.join(", "),
+        mode: review.semantic_enabled ? copy.semantic : copy.literal,
+      };
+      messages.push(copy.latest.replace(/\{(name|keywords|mode)\}/g, (_, key) => saved[key]));
     }
     get("notice").textContent = messages.filter(Boolean).join(" ");
     form.hidden = editing === null;
@@ -251,6 +286,7 @@ export function createResearchDirections({ root, results, language, onSignIn, on
     editing = { id: row?.id, updatedAt: row?.updated_at };
     nameInput.value = row?.name || "";
     keywordInput.value = row?.keywords.join("\n") || "";
+    semanticInput.checked = row ? row.semantic_enabled === true : true;
     notice = "";
     redraw();
     nameInput.focus();
@@ -286,6 +322,7 @@ export function createResearchDirections({ root, results, language, onSignIn, on
   select.addEventListener("change", () => {
     if (!selectDirection(select.value)) select.value = selection?.id || "";
   });
+  semanticInput.addEventListener("change", redrawHint);
   get("add").addEventListener("click", () => openForm(null));
   get("edit").addEventListener("click", () => openForm(selection));
   get("cancel").addEventListener("click", () => {
@@ -299,7 +336,11 @@ export function createResearchDirections({ root, results, language, onSignIn, on
     if (!owner || busy || listState !== "ready" || !editing) return;
     let values;
     try {
-      values = parseDirection(nameInput.value, keywordInput.value);
+      const semanticEnabled = semanticInput.checked === true;
+      values = {
+        ...parseDirection(nameInput.value, keywordInput.value, { semanticEnabled }),
+        semantic_enabled: semanticEnabled,
+      };
     } catch (error) {
       notice = error.message;
       redraw();

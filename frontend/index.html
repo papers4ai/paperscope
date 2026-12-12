@@ -6,8 +6,8 @@
   <title>Paperscope — AI Research Hub</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔭</text></svg>">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/app.css?v=20261212d">
-  <script src="assets/js/i18n.js?v=20261212d"></script>
+  <link rel="stylesheet" href="assets/css/app.css?v=20261212e">
+  <script src="assets/js/i18n.js?v=20261212e"></script>
   <script>
   if (!["localhost", "127.0.0.1", "[::1]", ""].includes(location.hostname)) window.__PAPERSCOPE_CONFIG__ = {
     SUPABASE_URL: "https://vefqbfgcgfowuczmygmm.supabase.co",
@@ -95,8 +95,13 @@
               <label for="direction-name" data-direction-text="name">Name</label>
               <input id="direction-name" type="text" required autocomplete="off">
               <label for="direction-keywords" data-direction-text="keywords">Keywords</label>
-              <textarea id="direction-keywords" rows="3" maxlength="2100" required aria-describedby="direction-keyword-hint"></textarea>
-              <p id="direction-keyword-hint" class="direction-notice" data-direction-text="hint">Separate keywords with commas or new lines. Any one can match.</p>
+              <textarea id="direction-keywords" rows="3" maxlength="2100" aria-describedby="direction-keyword-hint"></textarea>
+              <p id="direction-keyword-hint" class="direction-notice" data-direction-text="semanticHint">Optional hints for the model. Separate keywords with commas or new lines.</p>
+              <label class="direction-semantic-label" for="direction-semantic">
+                <input id="direction-semantic" type="checkbox" checked aria-describedby="direction-semantic-disclosure">
+                <span data-direction-text="semantic">AI semantic matching</span>
+              </label>
+              <p id="direction-semantic-disclosure" class="direction-notice" data-direction-text="semanticDisclosure">When enabled, Paperscope sends this direction's name and keyword hints along with public paper titles and abstract excerpts to the configured AI model provider.</p>
               <div class="direction-actions">
                 <button id="direction-save" type="submit" data-direction-text="save">Save</button>
                 <button id="direction-cancel" type="button" data-direction-text="cancel">Cancel</button>
@@ -402,6 +407,6 @@
     </div>
   </div>
 
-  <script type="module" src="assets/js/app.js?v=20261212d"></script>
+  <script type="module" src="assets/js/app.js?v=20261212e"></script>
 </body>
 </html>

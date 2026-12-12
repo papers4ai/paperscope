@@ -4,7 +4,7 @@ import {
 } from "./supabase.js?v=20261212b";
 
 const TABLE = "user_research_directions";
-const FIELDS = "id,user_id,name,keywords,created_at,updated_at";
+const FIELDS = "id,user_id,name,keywords,semantic_enabled,created_at,updated_at";
 
 export async function requestSupabaseRows(url, { ownerId, method = "GET", values, signal } = {}) {
   signal?.throwIfAborted();
@@ -71,7 +71,9 @@ async function requestDirections(ownerId, { method = "GET", id, values, signal, 
   if (expectedUpdatedAt !== undefined) url.searchParams.set("updated_at", `eq.${expectedUpdatedAt}`);
   if (method === "GET") url.searchParams.set("order", "created_at.desc,id.desc");
 
-  const fields = values ? { name: values.name, keywords: values.keywords } : undefined;
+  const fields = values ? {
+    name: values.name, keywords: values.keywords, semantic_enabled: values.semantic_enabled,
+  } : undefined;
   const rows = await requestSupabaseRows(url, { ownerId, method, values: fields, signal });
   if (rows.some(row => row?.user_id !== ownerId)) {
     throw supabaseError(502, "INVALID_RESPONSE", "Unexpected response from Supabase.");

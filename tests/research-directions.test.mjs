@@ -22,8 +22,9 @@ globalThis.Option = class {
 };
 
 const { onAuthStateChange } = await import("../frontend/assets/js/supabase.js?v=20261212b");
-const { listResearchDirections, updateResearchDirection } = await import("../frontend/assets/js/research-directions-api.js?v=20261212d");
-const { createResearchDirections } = await import("../frontend/assets/js/research-directions.js?v=20261212d");
+const { listResearchDirections, updateResearchDirection } = await import("../frontend/assets/js/research-directions-api.js?v=20261212e");
+const { createResearchDirections } = await import("../frontend/assets/js/research-directions.js?v=20261212e");
+const { createResearchMemberships } = await import("../frontend/assets/js/research-memberships.js?v=20261212e");
 
 const ownerId = "00000000-0000-4000-8000-000000000001";
 const otherOwnerId = "00000000-0000-4000-8000-000000000002";
@@ -74,8 +75,11 @@ function mountDirections(language = () => "en", { onChange, onSelect = () => {} 
     return nodes.get(id);
   };
   const form = get("form");
-  form.elements = [get("name"), get("keywords"), get("save"), get("cancel")];
-  form.reset = () => { get("name").value = get("keywords").value = ""; };
+  form.elements = [get("name"), get("keywords"), get("semantic"), get("save"), get("cancel")];
+  form.reset = () => {
+    get("name").value = get("keywords").value = "";
+    get("semantic").checked = true;
+  };
   const scope = { querySelector: id => get(id.slice("#direction-".length)), querySelectorAll: () => [] };
   const ui = createResearchDirections({ root: scope, results: scope, language, onChange, onSelect, onRetry() {}, onSignIn() {} });
   ui.setOwner({ id: ownerId });
@@ -103,7 +107,7 @@ test("shared direction selection follows sidebar availability and reports commit
   const ready = ui.getSnapshot();
   assert.deepEqual(ready, snapshots.at(-1));
   assert.deepEqual(ready.directions[0], {
-    id: opened.id, name: opened.name, keywords: opened.keywords, updated_at: opened.updated_at,
+    id: opened.id, name: opened.name, keywords: opened.keywords, updated_at: opened.updated_at, semantic_enabled: false,
   });
   ready.directions[0].keywords[0] = "local mutation";
   assert.equal(ui.getSnapshot().directions[0].keywords[0], "original");
@@ -136,6 +140,118 @@ test("shared direction selection follows sidebar availability and reports commit
   assert.deepEqual(snapshots.at(-1), empty);
   assert.deepEqual(reloads, [opened.id, second.id, null, opened.id, null]);
   assert.equal(ui.selectDirection(opened.id), false);
+});
+
+test("only existing keyword directions require words and new directions start with semantic matching enabled", async () => {
+  let requestBody;
+  mockFetch((url, options) => {
+    assert.match(url.searchParams.get("select"), /semantic_enabled/);
+    if (options.method === "GET") return Response.json([opened]);
+    requestBody = JSON.parse(options.body);
+    return Response.json([{ ...opened, id: "semantic-direction", ...requestBody }]);
+  });
+  const { ui, get, selectDirection } = mountDirections();
+  await setImmediate();
+  selectDirection(opened.id);
+  get("edit").emit("click");
+  assert.equal(get("semantic").checked, false);
+  assert.equal(get("keywords").required, true);
+  get("keywords").value = "";
+  get("form").emit("submit");
+  assert.match(get("notice").textContent, /1–20 keywords/);
+  assert.equal(requestBody, undefined);
+  get("cancel").emit("click");
+
+  get("add").emit("click");
+  assert.equal(get("semantic").checked, true);
+  assert.equal(get("keywords").required, false);
+  assert.match(get("keyword-hint").textContent, /Optional hints/);
+  get("name").value = "Medical imaging";
+  get("form").emit("submit");
+  await setImmediate();
+  assert.deepEqual(requestBody, { name: "Medical imaging", keywords: [], semantic_enabled: true });
+  assert.equal(ui.getSnapshot().directions.find(row => row.id === "semantic-direction").semantic_enabled, true);
+  assert.equal(ui.keywordFor({ title: "Medical imaging" }), null);
+
+  ui.reportResults({ status: "pending", count: null, semantic: true, curated: true });
+  assert.match(get("result-text").textContent, /Waiting for AI matching.*matched arXiv IDs/);
+  assert.equal(get("retry").hidden, true);
+  ui.reportResults({ status: "error", count: null, semantic: true });
+  assert.equal(get("retry").hidden, false);
+});
+
+const semantic = { ...opened, semantic_enabled: true };
+const matching = {
+  direction_id: semantic.id, direction_updated_at: semantic.updated_at, generated_at: "2026-12-12T10:00:00Z",
+  payload: {
+    paper_ids: ["2612.12345"], total: 1, classified: 2, corpus_total: 2,
+    window_complete: true, today_date: "2026-12-12", today_count: 1, today_total: 2,
+    recent7: 1, recent30: 1, years: [{ year: 2026, count: 1 }],
+  },
+};
+
+test("membership requests use current user auth and honor coverage and canonical arXiv IDs", async () => {
+  const notifications = [];
+  let requests = 0;
+  let response = [];
+  mockFetch((url, options) => {
+    requests++;
+    assert.equal(url.pathname, "/rest/v1/research_direction_memberships");
+    assert.equal(url.searchParams.get("direction_id"), `in.(${semantic.id})`);
+    assert.equal(options.headers.Authorization, "Bearer access-start");
+    return response === null ? Response.json({}, { status: 503 }) : Response.json(response);
+  });
+  const membership = createResearchMemberships({ onChange: () => notifications.push(membership.get(semantic.id)) });
+  membership.setDirections({ ownerId, directions: [opened] });
+  assert.equal(membership.get(semantic.id), null);
+  membership.setDirections({ ownerId, directions: [semantic] });
+  assert.equal(membership.get(semantic.id).status, "loading");
+  await membership.revalidate();
+  assert.equal(membership.get(semantic.id).status, "pending");
+  await membership.revalidate();
+  assert.equal(requests, 1);
+
+  response = [{ ...matching, payload: { ...matching.payload, corpus_total: 10 } }];
+  await membership.revalidate({ force: true });
+  const partial = membership.get(semantic.id);
+  assert.equal(partial.status, "partial");
+  assert.equal(partial.data.today_total, 2);
+  assert.equal(partial.matches("https://arxiv.org/pdf/2612.12345v3.pdf"), true);
+  assert.equal(partial.matches({ id: "2612.12345", _isCurated: true }), false);
+  assert.equal(partial.matches({ id: "arXiv:2612.12345v2", _isCurated: true }), true);
+  assert.equal(partial.matches({ id: "doi:10.1234/example", _isCurated: true, arxiv_url: "https://arxiv.org/abs/2612.12345" }), true);
+  assert.equal(partial.matches({ id: "2612.99999", title: "Original keyword" }), false);
+  response = [matching];
+  await membership.revalidate({ force: true });
+  assert.equal(membership.get(semantic.id).status, "ready");
+  response = null;
+  await membership.revalidate({ force: true });
+  assert.equal(membership.get(semantic.id).status, "error");
+  assert.deepEqual(notifications.map(row => row.status), ["pending", "partial", "ready", "error"]);
+});
+
+test("membership changes discard responses for earlier revisions and accounts", async () => {
+  const inFlight = [];
+  mockFetch((_, options) => new Promise(resolve => inFlight.push({ resolve, signal: options.signal })));
+  const membership = createResearchMemberships();
+  membership.setDirections({ ownerId, directions: [semantic] });
+  await setImmediate();
+  const revised = { ...semantic, updated_at: latest.updated_at };
+  membership.setDirections({ ownerId, directions: [revised] });
+  await setImmediate();
+  assert.equal(inFlight[0].signal.aborted, true);
+  inFlight[0].resolve(Response.json([matching]));
+  inFlight[1].resolve(Response.json([matching]));
+  await membership.revalidate();
+  assert.equal(membership.get(semantic.id).status, "pending");
+  const retry = membership.revalidate({ force: true });
+  await setImmediate();
+  setSession(session(otherOwnerId, "new-owner"));
+  membership.setDirections({ ownerId: otherOwnerId, directions: [] });
+  assert.equal(inFlight[2].signal.aborted, true);
+  inFlight[2].resolve(Response.json([{ ...matching, direction_updated_at: revised.updated_at }]));
+  await retry;
+  assert.equal(membership.get(semantic.id), null);
 });
 
 test("update compares the exact revision and exposes a conflict for zero affected rows", async () => {

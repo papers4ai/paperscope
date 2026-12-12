@@ -46,7 +46,7 @@ test("partial collections retry only failed shards", async () => {
   assert.deepEqual(requests, ["recent", "older", "older"]);
 });
 
-function openPersonalFeed({ preview, archiveRows, publishedStats, dailyFeed }) {
+function openPersonalFeed({ preview, archiveRows, publishedStats, dailyFeed, membership }) {
   const app = readFileSync(new URL("../frontend/assets/js/app.js", import.meta.url), "utf8");
   const loader = app.slice(app.indexOf("let paperViewGeneration = 0;"), app.indexOf("// ========== CCF Deadlines"));
   const elements = new Map();
@@ -66,15 +66,16 @@ function openPersonalFeed({ preview, archiveRows, publishedStats, dailyFeed }) {
   const updates = [];
   const dailyRequests = [];
   let selected = null;
-  const directions = [{ id: "robotics", name: "Robotics", keywords: ["robot"] }];
+  const directions = [{ id: "robotics", name: "Robotics", keywords: ["robot"], semantic_enabled: !!membership }];
   const box = {
     $: element, getFeedCollection: () => archive, state: { mode: "feed", year: "",
       paperType: [], sortBy: "published_at" },
-    document: { body: { classList: { remove() {}, add() {} } } }, paperPage: 0, paperLoadStatus: "ready",
+    document: { body: { classList: { remove() {}, add() {} } } }, paperPage: 0, paperLoadStatus: "ready", _paperListFull: [],
     currentLang: "en",
     researchDirections: { showInView() {}, reportResults() {}, hasSelection: () => selected !== null },
     personalDashboard: { setDirections() {}, update: view => updates.push(view) },
     personalTrends: { setDirections() {}, setVisible() {} },
+    researchMemberships: { setDirections() {}, get: id => id === "robotics" ? membership ?? null : null },
     createDirectionMatcher: keywords => row => keywords.some(keyword => row.title?.includes(keyword)),
     paperPreviewCache: new Map([["feed", preview]]), loadPaperPreview: async () => preview,
     loadPaperIndex: async () => publishedStats && {
@@ -84,7 +85,8 @@ function openPersonalFeed({ preview, archiveRows, publishedStats, dailyFeed }) {
     fetchPaperShard: async path => { dailyRequests.push(path); return dailyFeed; },
     beijingDateKey: () => beijingDateKey("2026-12-12T09:00:00Z"), paperPublicationDay,
     stopDdlTicker() {}, stopDdlRefresh() {}, removeLoadingMoreBanner() {}, showLoadingMoreBanner() {},
-    applyFeedFilters: rows => selected ? rows.filter(row => row.title?.includes("robot")) : rows,
+    applyFeedFilters: (rows, semantic) => selected
+      ? rows.filter(semantic ? semantic.matches : row => row.title?.includes("robot")) : rows,
     render: rows => results.push(rows.map(row => row.id)), summarizePaperScope, setTimeout, esc: String,
   };
   runInNewContext(loader, box);
@@ -114,6 +116,30 @@ test("paper list opens the preview and waits for an archive action", async () =>
   assert.equal(archive.loads, 1);
   assert.deepEqual(results, [["recent"], ["old"], ["old"]]);
   assert.equal(element("#paper-preview").hidden, true);
+});
+
+test("semantic directions wait for classification and use its accepted papers and counts", async () => {
+  const membership = { status: "pending", data: null, matches: row => row.id === "accepted" };
+  const { select, box, archive, results, updates } = openPersonalFeed({
+    preview: [], membership,
+    archiveRows: [{ id: "accepted", title: "Automatic surgical suturing", published: "2026-12-12" },
+                  { id: "rejected", title: "Using robot as a product name", published: "2026-12-12" }],
+    publishedStats: { total: 2, years: [{ year: 2026, count: 2 }], recent_by_date: { "2026-12-12": 2 } },
+  });
+  await select("robotics");
+  assert.equal(archive.loads, 0);
+  assert.equal(updates.at(-1).metrics, null);
+  assert.equal(updates.at(-1).status, "classifying");
+  assert.equal(updates.at(-1).counts.robotics, undefined);
+
+  membership.status = "partial";
+  membership.data = { total: 1, years: [{ year: 2026, count: 1 }],
+    today_date: "2026-12-12", today_total: 2, today_count: 1 };
+  await box.reload();
+  assert.deepEqual(results.at(-1), ["accepted"]);
+  assert.equal(updates.at(-1).status, "classifying");
+  assert.equal(updates.at(-1).counts.robotics, 1);
+  assert.equal(updates.at(-1).todayCounts.robotics, 1);
 });
 
 test("today's topic badges use complete compact data without opening the archive", async () => {

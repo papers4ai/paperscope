@@ -6,6 +6,7 @@ on:
     paths:
       - .github/workflows/update-research-trends.yml
       - scripts/update_research_trends.py
+      - scripts/classify_research_directions.py
   schedule:
     - cron: "25 12 * * *" # 20:25 Beijing time
   workflow_dispatch:

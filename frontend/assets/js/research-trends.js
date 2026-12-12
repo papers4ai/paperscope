@@ -1,5 +1,5 @@
 import { SUPABASE_URL } from "./config.js?v=20261212b";
-import { requestSupabaseRows } from "./research-directions-api.js?v=20261212d";
+import { requestSupabaseRows } from "./research-directions-api.js?v=20261212e";
 
 const COPY = {
   en: {
@@ -8,6 +8,7 @@ const COPY = {
     directionsFailed: "Retry loading your research directions in the sidebar to see your analyses.",
     failed: "Could not load trend analyses.", retry: "Retry",
     pending: "Waiting for the next daily analysis.",
+    pendingSemantic: "The trend report will appear after the last two 30-day periods are classified.",
     noData: "No matching papers in either 30-day period.",
     periods: "Papers in the latest 30 days: {recent} · previous 30 days: {previous}",
     through: "Data through {date}", sources: "Reference papers",
@@ -18,6 +19,7 @@ const COPY = {
     directionsFailed: "请在侧栏重试加载研究方向，以查看对应的趋势分析。",
     failed: "趋势分析加载失败。", retry: "重试",
     pending: "等待下一次每日分析。",
+    pendingSemantic: "最近两个 30 天周期的论文归类完成后会生成趋势报告。",
     noData: "两个 30 天周期内均无匹配论文。",
     periods: "最近 30 天 {recent} 篇 · 上一个 30 天 {previous} 篇",
     through: "数据截至 {date}", sources: "参考论文",
@@ -46,7 +48,7 @@ async function listResearchTrendAnalyses(ownerId, { directionIds, signal }) {
   return analyses;
 }
 
-export function createResearchTrends({ root, content, language }) {
+export function createResearchTrends({ root, content, language, membershipFor = () => null }) {
   const document = root.ownerDocument;
   const element = (tag, text, className) => {
     const node = document.createElement(tag);
@@ -61,7 +63,7 @@ export function createResearchTrends({ root, content, language }) {
     const card = element("article", "", "trend-report");
     card.append(element("h3", direction.name));
     if (!report) {
-      card.append(element("p", strings.pending, "trend-report-meta"));
+      card.append(element("p", direction.semantic_enabled ? strings.pendingSemantic : strings.pending, "trend-report-meta"));
       return card;
     }
 
@@ -141,7 +143,10 @@ export function createResearchTrends({ root, content, language }) {
       const report = request.rows.get(direction.id);
       const current = (direction.id === "arxiv" && report?.direction_id === null) ||
         (report?.direction_id === direction.id && report.direction_updated_at === direction.updated_at);
-      const valid = current && ["no_data", "ready"].includes(report.payload?.status);
+      const membership = direction.semantic_enabled ? membershipFor(direction.id)?.data : null;
+      const outdated = membership?.window_end && membership.window_end === report?.window_end &&
+        membership.window_revision !== report?.payload?.window_revision;
+      const valid = current && !outdated && ["no_data", "ready"].includes(report.payload?.status);
       return reportCard(direction, valid ? report : null, strings, locale, format);
     }));
   }

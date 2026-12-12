@@ -433,11 +433,15 @@ SUPABASE_ANON_KEY=your_anon_key
 
 个人方向卡片显示保存的关键词标签。「今日 +N」按北京时间统计当天发表且已收录的论文。
 
-趋势页为每个个人方向生成一份 AI 分析。点击方向可单独查看，没有个人方向时显示本站收录的全部 arXiv 论文分析。分析对比最近两个完整的 30 天周期，并附参考论文。后台只向模型发送公开论文样本和统计量，个人方向的名称和关键词用于站内筛选。
+新方向默认启用 AI 归类，既有方向可在编辑时启用。归类会将方向名称、关键词提示和公开的标题及摘要发给已配置的模型服务。关键词无需出现在论文中。归类先处理最近 60 个完整日和当天，再随任务分批处理历史。速览、统计和趋势使用同一归类结果。精选页在选中 AI 方向时显示有对应 arXiv 归类结果的论文。
+
+趋势页为每个个人方向生成一份 AI 分析。点击方向可单独查看，没有个人方向时显示本站收录的全部 arXiv 论文分析。分析对比最近两个完整的 30 天周期，并附参考论文。AI 归类方向的趋势会在两个周期均完成归类后生成。趋势报告的模型提示只包含已确定的公开论文样本和统计量。
 
 更新已有部署时，在项目对应的 Supabase 数据库先执行 [迁移 004](backend/db/migrations/004_add_user_research_directions.sql)，再发布前端。新数据库可以直接使用 [完整 schema](backend/db/schema.sql)。`Check Paperscope` 工作流在独立 PostgreSQL 实例验证匿名和两个账号的访问权限。
 
-开通 AI 趋势分析还需在发布前执行 [迁移 005](backend/db/migrations/005_add_research_trend_analyses.sql)。`Update Research Trend Analyses` 会在趋势任务代码发布到 `main` 时启动，随后每天自动更新，也可在 GitHub Actions 手动运行。任务沿用 `SUPABASE_URL`、`SUPABASE_SERVICE_KEY` 和现有 LLM Secrets。新增或修改的方向会在下一次任务运行时生成报告。
+开通 AI 趋势分析还需在发布前执行 [迁移 005](backend/db/migrations/005_add_research_trend_analyses.sql)。`Update Research Trend Analyses` 会在趋势任务代码发布到 `main` 时启动，随后每天自动更新，也可在 GitHub Actions 手动运行。任务沿用 `SUPABASE_URL`、`SUPABASE_SERVICE_KEY` 和现有 LLM Secrets。
+
+启用语义归类前，在同一数据库执行 [迁移 006](backend/db/migrations/006_add_research_direction_memberships.sql)。归类结果仅该方向的所有者可见，已处理的论文会随任务记录，后续继续处理新增或尚未审阅的论文。
 
 本地预览在 `localhost` 或 `127.0.0.1` 使用 `frontend/data/config.local.json` 中的测试库设置。填入独立 Supabase 项目的地址和公开 anon key，并应用迁移 004。该文件已纳入 Git 忽略规则。
 

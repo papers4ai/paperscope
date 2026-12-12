@@ -47,3 +47,7 @@ jobs:
           docker cp backend/db/migrations/005_add_research_trend_analyses.sql "$TEST_DB_CONTAINER:/tmp/rls-check/backend/db/migrations/005_add_research_trend_analyses.sql"
           docker exec "$TEST_DB_CONTAINER" createdb -U postgres trend_rls
           docker exec "$TEST_DB_CONTAINER" psql -X -U postgres -d trend_rls -f /tmp/rls-check/tests/research-trends-rls.sql
+          docker cp tests/research-direction-memberships-rls.sql "$TEST_DB_CONTAINER:/tmp/rls-check/tests/research-direction-memberships-rls.sql"
+          docker cp backend/db/migrations/006_add_research_direction_memberships.sql "$TEST_DB_CONTAINER:/tmp/rls-check/backend/db/migrations/006_add_research_direction_memberships.sql"
+          docker exec "$TEST_DB_CONTAINER" createdb -U postgres membership_rls
+          docker exec "$TEST_DB_CONTAINER" psql -X -U postgres -d membership_rls -f /tmp/rls-check/tests/research-direction-memberships-rls.sql

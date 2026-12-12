@@ -12,6 +12,11 @@ const COPY = {
     loadingWithMetrics: "Loading more papers. Counts are based on papers loaded so far.",
     partial: "Some paper files could not be loaded. Counts are based on available papers.",
     preview: "Counts are based on the recent preview.",
+    classifying: "AI is classifying papers. Counts cover the papers classified so far.",
+    classifyingProgress: "AI has classified {classified} of {total} indexed arXiv papers.",
+    classificationError: "Could not load AI classification results.",
+    topicClassifying: "AI classification in progress",
+    topicClassificationError: "AI classification unavailable",
     chartLabel: "Publications by year",
     chartEmpty: "No publication-year data.",
     chartLoading: "Waiting for publication-year data…",
@@ -29,6 +34,11 @@ const COPY = {
     loadingWithMetrics: "正在加载更多论文，统计基于已加载的论文。",
     partial: "部分论文文件加载失败，统计基于可用的论文。",
     preview: "统计基于近期论文预览。",
+    classifying: "AI 正在归类，当前统计基于已完成归类的论文。",
+    classifyingProgress: "AI 已归类 {classified} 篇，本站共收录 {total} 篇 arXiv 论文。",
+    classificationError: "无法加载 AI 归类结果。",
+    topicClassifying: "AI 归类中",
+    topicClassificationError: "AI 归类暂不可用",
     chartLabel: "各年发表量",
     chartEmpty: "暂无发表年份数据。",
     chartLoading: "正在加载发表年份数据…",
@@ -142,6 +152,7 @@ export function createPersonalDashboard({
   let allToday = null;
   let counts = {};
   let todayCounts = {};
+  let membershipStatuses = {};
   let scope = { status: "loading", metrics: null };
   let controls = [];
 
@@ -162,7 +173,8 @@ export function createPersonalDashboard({
       const card = stat(button("stat-card personal-topic-card"));
       card.daily = create("span", "personal-topic-daily");
       card.keywords = create("span", "personal-topic-keywords");
-      card.element.append(card.daily, card.keywords);
+      card.status = create("span", "personal-topic-membership");
+      card.element.append(card.daily, card.keywords, card.status);
       for (const control of [tab, card.element]) {
         control.dataset.directionId = id ?? "";
         control.addEventListener("click", () => {
@@ -182,7 +194,7 @@ export function createPersonalDashboard({
       .sort((a, b) => a.year - b.year);
     if (!years.length) {
       const empty = create("p", "personal-trend-empty");
-      empty.textContent = scope.status === "loading" ? strings.chartLoading : strings.chartEmpty;
+      empty.textContent = ["loading", "classifying"].includes(scope.status) ? strings.chartLoading : strings.chartEmpty;
       chart.replaceChildren(empty);
       return;
     }
@@ -225,6 +237,10 @@ export function createPersonalDashboard({
       card.daily.textContent = `${strings.today} ${knownToday ? "+" : ""}${format(today)}`;
       card.daily.title = knownToday ? strings.todayDescription : strings.todayUnavailable;
       card.daily.classList.toggle("has-increase", today > 0);
+      const membership = id === null ? null : membershipStatuses[id];
+      card.status.hidden = !membership || membership === "ready";
+      card.status.textContent = card.status.hidden ? "" : membership === "error"
+        ? strings.topicClassificationError : strings.topicClassifying;
       card.keywords.hidden = !direction?.keywords.length;
       if (card.terms !== direction?.terms) {
         card.terms = direction?.terms;
@@ -244,6 +260,10 @@ export function createPersonalDashboard({
     scopeTitle.textContent = scope.scopeLabel || directions.find(({ id }) => id === selectedId)?.name || strings.all;
     let notice = strings[scope.status] ?? "";
     if (scope.status === "loading" && scope.metrics) notice = strings.loadingWithMetrics;
+    if (scope.status === "classifying" && isCount(scope.coverage?.classified) && isCount(scope.coverage?.corpus_total)) {
+      notice = strings.classifyingProgress.replace("{classified}", format(scope.coverage.classified))
+        .replace("{total}", format(scope.coverage.corpus_total));
+    }
     scopeStatus.textContent = notice;
     scopeStatus.hidden = !notice;
     metrics.setAttribute("aria-busy", String(scope.status === "loading"));
@@ -278,6 +298,7 @@ export function createPersonalDashboard({
       if (changed || !authenticated) {
         counts = {};
         todayCounts = {};
+        membershipStatuses = {};
       }
       directions = visible;
       selectedId = target?.id ?? null;
@@ -289,10 +310,11 @@ export function createPersonalDashboard({
     },
 
     update({ scopeLabel, metrics: nextMetrics, status, allTotal: total, counts: nextCounts,
-             allToday: today, todayCounts: nextTodayCounts }) {
-      scope = { scopeLabel, metrics: nextMetrics, status };
+             allToday: today, todayCounts: nextTodayCounts, membershipStatuses: nextMembershipStatuses, coverage }) {
+      scope = { scopeLabel, metrics: nextMetrics, status, coverage };
       counts = signedIn ? nextCounts ?? {} : {};
       todayCounts = signedIn ? nextTodayCounts ?? {} : {};
+      membershipStatuses = signedIn ? nextMembershipStatuses ?? {} : {};
       if (total !== undefined) allTotal = total;
       if (today !== undefined) allToday = today;
       render();

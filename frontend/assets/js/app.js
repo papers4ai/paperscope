@@ -2,10 +2,11 @@ import { getPaper,
          signInWithEmail, signUpWithEmail, signInWithGitHub, signOut,
          onAuthStateChange, handleOAuthCallback, getStoredSession } from "./supabase.js?v=20261212b";
 import { S2_PAPER_API } from "./config.js?v=20261212b";
-import { createDirectionMatcher, createResearchDirections } from "./research-directions.js?v=20261212d";
-import { beijingDateKey, createPersonalDashboard, paperPublicationDay, summarizePaperScope } from "./personal-dashboard.js?v=20261212d";
+import { createDirectionMatcher, createResearchDirections } from "./research-directions.js?v=20261212e";
+import { beijingDateKey, createPersonalDashboard, paperPublicationDay, summarizePaperScope } from "./personal-dashboard.js?v=20261212e";
 import { createPaperCollection, createPaperShardFetcher } from "./paper-loading.js?v=20261212b";
-import { createResearchTrends } from "./research-trends.js?v=20261212d";
+import { createResearchTrends } from "./research-trends.js?v=20261212e";
+import { createResearchMemberships } from "./research-memberships.js?v=20261212e";
 
 const state = {
   mode: "feed",
@@ -713,7 +714,7 @@ function renderPaperPage() {
       ? (currentLang === "zh" ? "正在加载论文…" : "Loading papers…")
       : paperLoadStatus === "partial"
         ? (currentLang === "zh" ? "已加载的论文暂无匹配。" : "No matches in the papers loaded so far.")
-        : t("noPapers");
+        : paperLoadStatus === "classifying" ? t("aiNoMatchesYet") : t("noPapers");
     list.innerHTML = `<div class="loading">${message}</div>`;
     if (pagination) pagination.innerHTML = "";
     return;
@@ -840,13 +841,16 @@ function paperCard(p) {
 
   const typeBadge = n.type ? `<span class="paper-type ${esc(n.type)}">${esc(n.type)}</span>` : "";
   const fav = favorites.has(p.id);
-  const matchingKeyword = researchDirections.keywordFor(p);
+  const semantic = selectedSemanticMembership();
+  const matchingKeyword = semantic ? null : researchDirections.keywordFor(p);
+  const relevance = semantic?.matches(p) ? t("aiDirectionMatch")
+    : matchingKeyword ? `${researchDirections.matchLabel()} · ${esc(matchingKeyword)}` : "";
 
   return `<article class="paper-card" data-id="${esc(p.id)}">
     <button class="fav-btn${fav ? " active" : ""}" data-fav="${p.id}" title="收藏">${fav ? "★" : "☆"}</button>
     ${typeBadge ? `<div class="paper-domains">${typeBadge}</div>` : ""}
     <h3 class="paper-title">${esc(p.title)}</h3>
-    ${matchingKeyword ? `<p class="direction-match">${researchDirections.matchLabel()} · ${esc(matchingKeyword)}</p>` : ""}
+    ${relevance ? `<p class="direction-match">${relevance}</p>` : ""}
     <div class="paper-meta">
       ${p.venue ? `<span class="venue-badge tier-${tierCls}">${esc(p.venue)}</span>` : ""}
       ${n.dateStr ? `<span class="paper-date" title="发表日期">📅 ${esc(n.dateStr.slice(0, 10))}</span>` : (p.year ? `<span>${p.year}</span>` : "")}
@@ -998,7 +1002,7 @@ async function loadStaticData() {
 }
 
 // ========== 精选模式：本地过滤 ==========
-function applyCuratedFilters(papers) {
+function applyCuratedFilters(papers, semantic = selectedSemanticMembership()) {
   const s = state;
   const q = s.search.toLowerCase();
   let out = papers.filter(p => {
@@ -1007,7 +1011,7 @@ function applyCuratedFilters(papers) {
     if (s.paperType.length && !s.paperType.includes(p.type)) return false;
     if (s.hasCode && !p.has_code) return false;
     if (s.favorites && !favorites.has(p.id)) return false;
-    if (researchDirections.hasSelection() && !researchDirections.keywordFor(p)) return false;
+    if (researchDirections.hasSelection() && !(semantic ? semantic.matches(p) : researchDirections.keywordFor(p))) return false;
     if (q) {
       const hay = (p.title + " " + (p.authors||[]).join(" ")).toLowerCase();
       if (!hay.includes(q)) return false;
@@ -1022,7 +1026,7 @@ function applyCuratedFilters(papers) {
 }
 
 // ========== 速览模式：本地过滤 + 排序 ==========
-function applyFeedFilters(papers) {
+function applyFeedFilters(papers, semantic = selectedSemanticMembership()) {
   const s = state;
   const q = s.search.toLowerCase();
   let out = papers.filter(p => {
@@ -1032,7 +1036,7 @@ function applyFeedFilters(papers) {
     if (s.paperType.length && !s.paperType.includes(n.type)) return false;
     if (s.hasCode && !n.hasCode) return false;
     if (s.favorites && !favorites.has(p.id)) return false;
-    if (researchDirections.hasSelection() && !researchDirections.keywordFor(p)) return false;
+    if (researchDirections.hasSelection() && !(semantic ? semantic.matches(p) : researchDirections.keywordFor(p))) return false;
     if (q) {
       const hay = (p.title + " " + n.authors.join(" ") + " " + n.abs).toLowerCase();
       if (!hay.includes(q)) return false;
@@ -1048,6 +1052,7 @@ function applyFeedFilters(papers) {
 
 // ========== 研究方向统计与论文加载 ==========
 let paperViewGeneration = 0;
+let activePaperCollection;
 const openedHistory = new Set();
 let directionSnapshot = { directions: [], selectedId: null };
 let directionSignature = "";
@@ -1058,16 +1063,35 @@ let dailyCards = {};
 let dailyCardWork;
 let dashboardScope = { metrics: null, status: "loading" };
 
+function selectedSemanticMembership() {
+  return researchMemberships.get(directionSnapshot.selectedId);
+}
+
 function publishDashboard() {
   const selected = directionSnapshot.directions.find(row => row.id === directionSnapshot.selectedId);
   const scopedName = selected?.name || (currentLang === "zh" ? "全部 arXiv" : "All arXiv");
   const scopeLabel = dashboardScope.filtered
     ? scopedName + (currentLang === "zh" ? " · 当前筛选" : " · Current filters")
     : undefined;
-  const today = dailyCards.day === beijingDateKey() ? dailyCards : {};
+  const day = beijingDateKey();
+  const today = dailyCards.day === day ? dailyCards : {};
+  const counts = { ...topicCounts };
+  const todayCounts = { ...today.counts };
+  const membershipStatuses = {};
+  for (const { id, semantic_enabled: semantic } of directionSnapshot.directions) {
+    if (!semantic) continue;
+    const membership = researchMemberships.get(id);
+    membershipStatuses[id] = membership?.status;
+    counts[id] = membership?.data?.total;
+    const data = membership?.data;
+    if (today.total === 0) todayCounts[id] = 0;
+    else if (data?.today_date === day && (today.total == null || today.total === data.today_total)) {
+      todayCounts[id] = data.today_count;
+    }
+  }
   personalDashboard.update({
-    ...dashboardScope, scopeLabel, allTotal: defaultArxivTotal, counts: topicCounts,
-    allToday: today.total ?? null, todayCounts: today.counts,
+    ...dashboardScope, scopeLabel, allTotal: defaultArxivTotal, counts, membershipStatuses,
+    allToday: today.total ?? null, todayCounts, coverage: selectedSemanticMembership()?.data,
   });
 }
 
@@ -1077,7 +1101,7 @@ function setDashboardScope(metrics, status, filtered = false) {
 }
 
 function setDashboardDirections(snapshot) {
-  const signature = JSON.stringify(snapshot.directions.map(row => [row.id, row.keywords]));
+  const signature = JSON.stringify(snapshot.directions.map(row => [row.id, row.keywords, row.semantic_enabled]));
   if (signature !== directionSignature) {
     directionSignature = signature;
     topicCountWork = null;
@@ -1085,10 +1109,13 @@ function setDashboardDirections(snapshot) {
     dailyCardWork = null;
     dailyCards = { ...dailyCards, counts: {} };
   }
-  if (snapshot.selectedId !== directionSnapshot.selectedId) {
+  const previous = directionSnapshot.directions.find(row => row.id === directionSnapshot.selectedId);
+  const next = snapshot.directions.find(row => row.id === snapshot.selectedId);
+  if (snapshot.selectedId !== directionSnapshot.selectedId || previous?.updated_at !== next?.updated_at) {
     dashboardScope = { metrics: null, status: "loading" };
   }
   directionSnapshot = snapshot;
+  researchMemberships.setDirections(snapshot);
   personalTrends.setDirections(snapshot);
   personalDashboard.setDirections(snapshot);
   publishDashboard();
@@ -1124,7 +1151,7 @@ async function updateDailyCards() {
   const day = beijingDateKey();
   if (dailyCardWork?.day === day && dailyCardWork.signature === directionSignature) return;
   const work = { day, signature: directionSignature };
-  const directions = directionSnapshot.directions;
+  const directions = directionSnapshot.directions.filter(row => !row.semantic_enabled);
   dailyCardWork = work;
 
   try {
@@ -1162,7 +1189,7 @@ async function updateDailyCards() {
 
 function updateTopicCounts() {
   const { rows, status } = getFeedCollection().getState();
-  const directions = directionSnapshot.directions;
+  const directions = directionSnapshot.directions.filter(row => !row.semantic_enabled);
   if (status !== "ready" || !directions.length) return;
   if (topicCountWork?.rows === rows && topicCountWork.signature === directionSignature) return;
   const work = { rows, signature: directionSignature };
@@ -1230,6 +1257,7 @@ async function reload() {
   const showDashboard = state.mode === "feed" || state.mode === "trending";
   const showList = state.mode === "feed" || state.mode === "curated";
   const collection = getActivePaperCollection();
+  activePaperCollection = collection;
   showPaperPreviewBanner(false);
   $("#dashboard").hidden = !showDashboard;
   $("#personal-topic-navigation").hidden = !showDashboard;
@@ -1252,9 +1280,13 @@ async function reload() {
     stopDdlRefresh();
 
     const selected = researchDirections.hasSelection();
+    const semantic = selectedSemanticMembership();
+    const classificationStatus = semantic?.status === "error" ? "classificationError"
+      : semantic?.status === "ready" ? "ready" : "classifying";
     const filtered = hasPaperFilters();
     if (showDashboard) setDashboardScope(null, "loading", filtered);
     if (showList) {
+      _paperListFull = [];
       const label = currentLang === "zh" ? "正在加载论文…" : "Loading papers…";
       $("#paper-list").innerHTML = `<div class="loading">${label}</div>`;
     }
@@ -1265,6 +1297,28 @@ async function reload() {
     if (showDashboard) void updateDailyCards();
     const archiveStats = publishedArxivScope(index);
     if (archiveStats) defaultArxivTotal = archiveStats.total;
+    if (semantic) {
+      if (showDashboard) {
+        setDashboardScope(!filtered ? semantic.data : null, classificationStatus, filtered);
+      }
+      if (!semantic.data || semantic.data.total === 0 || (!showList && !filtered)) {
+        researchDirections.reportResults({
+          count: semantic.data?.total ?? null,
+          status: semantic.status,
+          semantic: true,
+          curated: state.mode === "curated",
+        });
+        if (showList) {
+          if (!semantic.data) {
+            $("#paper-list").replaceChildren();
+          } else {
+            paperLoadStatus = classificationStatus;
+            render([]);
+          }
+        }
+        return;
+      }
+    }
     const allScope = showDashboard && !selected && !filtered;
     if (allScope && archiveStats) {
       setDashboardScope(archiveStats, "ready");
@@ -1290,6 +1344,10 @@ async function reload() {
       return;
     }
 
+    const matchedYears = !state.year && state.mode === "feed" ? semantic?.data.years : null;
+    const viewCollection = matchedYears?.length === 1
+      ? getFeedCollection(String(matchedYears[0].year)) : collection;
+    activePaperCollection = viewCollection;
     let lastRows;
     let lastStatus;
     const update = ({ rows, status, label }) => {
@@ -1297,16 +1355,18 @@ async function reload() {
       if (rows !== lastRows || status !== lastStatus) {
         lastRows = rows;
         lastStatus = status;
-        paperLoadStatus = status;
-        const papers = filter(rows.length || status !== "loading" ? rows : preview || []);
+        paperLoadStatus = status === "ready" && semantic?.status === "partial" ? "classifying" : status;
+        const papers = filter(rows.length || status !== "loading" ? rows : preview || [], semantic);
         if (showList) render(papers);
         if (showDashboard) {
-          if (!state.year && status === "ready") {
+          if (!state.year && viewCollection === collection && status === "ready") {
             if (defaultArxivTotal === null) defaultArxivTotal = rows.length;
             updateTopicCounts();
             void updateDailyCards();
           }
-          if (!allScope || !archiveStats) {
+          if (semantic) {
+            if (filtered) setDashboardScope(summarizePaperScope(papers), paperLoadStatus, true);
+          } else if (!allScope || !archiveStats) {
             const metrics = summarizePaperScope(papers);
             if (status === "ready" && !filtered && directionSnapshot.selectedId) {
               topicCounts = { ...topicCounts, [directionSnapshot.selectedId]: metrics.total };
@@ -1316,13 +1376,18 @@ async function reload() {
             publishDashboard();
           }
         }
-        researchDirections.reportResults({ count: papers.length, status });
+        researchDirections.reportResults({
+          count: papers.length,
+          status: semantic && status === "ready" ? semantic.status : status,
+          semantic: !!semantic && status !== "partial",
+          curated: state.mode === "curated",
+        });
       }
       if (showList && status === "loading" && !selected) showLoadingMoreBanner(label);
       else removeLoadingMoreBanner();
     };
-    await collection.load(update);
-    update(collection.getState());
+    await viewCollection.load(update);
+    update(viewCollection.getState());
   } catch (error) {
     if (!isCurrent()) return;
     if (showDashboard) setDashboardScope(null, "partial", hasPaperFilters());
@@ -1908,13 +1973,24 @@ favExportMenu.addEventListener("click", (e) => {
 
 const authModal   = $("#auth-modal");
 const authBtnEl   = $("#btn-auth");
+const researchMemberships = createResearchMemberships({
+  onChange: () => {
+    personalTrends.setDirections(directionSnapshot);
+    publishDashboard();
+    if (selectedSemanticMembership() && getActivePaperCollection()) void reload();
+  },
+});
 const personalTrends = createResearchTrends({
   root: $("#personal-ai-trends"),
   content: $("#personal-ai-trend-reports"),
   language: () => currentLang,
+  membershipFor: id => researchMemberships.get(id),
 });
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) personalTrends.revalidate();
+  if (!document.hidden) {
+    researchMemberships.revalidate();
+    personalTrends.revalidate();
+  }
 });
 const personalDashboard = createPersonalDashboard({
   navigation: $("#personal-topic-navigation"),
@@ -1933,7 +2009,10 @@ const researchDirections = createResearchDirections({
   onChange: setDashboardDirections,
   onSignIn: () => authBtnEl.click(),
   onSelect: () => void reload(),
-  onRetry: () => void getActivePaperCollection()?.retry(),
+  onRetry: () => {
+    if (selectedSemanticMembership()?.status === "error") researchMemberships.revalidate({ force: true });
+    else void activePaperCollection?.retry();
+  },
 });
 
 /** 打开 / 关闭 Auth Modal */
