@@ -33,7 +33,9 @@ const i18n = {
     // Navigation
     feed: "arXiv",
     curated: "Publications",
-    trending: "Trending",
+    trending: "Trends",
+    personalTopicNavigation: "Research scope",
+    loadingVenues: "Loading venues…",
     deadlines: "Deadlines",
     favorites: "Favorites",
     login: "Login",
@@ -43,9 +45,9 @@ const i18n = {
     aboutTitle: "About Paperscope",
     aboutDescription: "Your gateway to the latest AI research",
     features: "Features",
-    feature1: "📡 Real-time arXiv paper tracking",
-    feature2: "🏆 Publications from top conferences",
-    feature3: "🔥 Trending research hotspots",
+    feature1: "Browse arXiv papers and follow your research directions",
+    feature2: "Browse top conference and journal papers by year and venue",
+    feature3: "View publication trends for your selected research scope",
     feature4: "⭐ Favorites with tags and exports",
     feature5: "📅 CCF conference deadlines tracker",
     contact: "Contact",
@@ -303,7 +305,9 @@ const i18n = {
     // Navigation
     feed: "arXiv",
     curated: "出版物",
-    trending: "热榜",
+    trending: "趋势",
+    personalTopicNavigation: "研究范围",
+    loadingVenues: "正在加载期刊与会议…",
     deadlines: "会议DDL",
     favorites: "收藏",
     login: "登录",
@@ -313,9 +317,9 @@ const i18n = {
     aboutTitle: "关于 Paperscope",
     aboutDescription: "AI 研究前沿的入口",
     features: "功能介绍",
-    feature1: "📡 实时追踪 arXiv 最新论文",
-    feature2: "🏆 出版物顶会顶刊论文",
-    feature3: "🔥 热门研究热点",
+    feature1: "浏览 arXiv 论文，追踪个人研究方向",
+    feature2: "按年份和发表渠道浏览顶会顶刊论文",
+    feature3: "查看所选研究范围内的论文发表趋势",
     feature4: "⭐ 收藏支持标签和导出",
     feature5: "📅 CCF 会议截止日期追踪",
     contact: "联系方式",
@@ -603,5 +607,9 @@ function updateUI() {
   document.querySelectorAll('[data-i18n-title]').forEach(el => {
     const key = el.getAttribute('data-i18n-title');
     el.title = t(key);
+  });
+  document.querySelectorAll('[data-i18n-aria-label]').forEach(el => {
+    const key = el.getAttribute('data-i18n-aria-label');
+    el.setAttribute('aria-label', t(key));
   });
 }

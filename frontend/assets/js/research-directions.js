@@ -74,7 +74,7 @@ const COPY = {
   },
 };
 
-export function createResearchDirections({ root, results, language, onSignIn, onSelect, onRetry }) {
+export function createResearchDirections({ root, results, language, onSignIn, onSelect, onRetry, onChange }) {
   const get = id => root.querySelector("#direction-" + id);
   const select = get("select");
   const form = get("form");
@@ -95,11 +95,37 @@ export function createResearchDirections({ root, results, language, onSignIn, on
   let notice = "";
   let paperStatus = null;
 
+  function canSelectDirection() {
+    return !!owner && !busy && listState === "ready" && editing === null && rows.length > 0;
+  }
+
+  function getSnapshot() {
+    return {
+      directions: rows.map(({ id, name, keywords, updated_at }) => ({ id, name, keywords: [...keywords], updated_at })),
+      selectedId: selection?.id ?? null,
+      canSelect: canSelectDirection(),
+      signedIn: !!owner,
+      loading: listState === "loading",
+    };
+  }
+
   function choose(row) {
     selection = row;
     matcher = row ? createDirectionMatcher(row.keywords) : null;
     redraw();
     onSelect();
+  }
+
+  function selectDirection(id) {
+    if (!canSelectDirection()) return false;
+    const row = id === null || id === "" ? null : rows.find(direction => direction.id === id);
+    if (row === undefined) return false;
+    if (row !== selection) {
+      form.reset();
+      notice = "";
+      choose(row);
+    }
+    return true;
   }
 
   function redrawResults() {
@@ -135,7 +161,7 @@ export function createResearchDirections({ root, results, language, onSignIn, on
       ...rows.map(row => new Option(row.name, row.id)));
     select.value = selection?.id || "";
     const ready = !busy && listState === "ready";
-    select.disabled = !ready || editing !== null || !rows.length;
+    select.disabled = !canSelectDirection();
     get("add").disabled = !ready || editing !== null;
     get("edit").disabled = !ready || !selection || editing !== null;
     get("delete").disabled = !ready || !selection || editing !== null;
@@ -158,6 +184,7 @@ export function createResearchDirections({ root, results, language, onSignIn, on
     get("save").textContent = review ? copy.replaceWithDraft : copy.save;
     get("save").disabled = !ready;
     redrawResults();
+    onChange?.(getSnapshot());
   }
 
   async function loadList() {
@@ -255,10 +282,7 @@ export function createResearchDirections({ root, results, language, onSignIn, on
   get("list-retry").addEventListener("click", loadList);
   retry.addEventListener("click", onRetry);
   select.addEventListener("change", () => {
-    editing = null;
-    form.reset();
-    notice = "";
-    choose(rows.find(row => row.id === select.value) || null);
+    if (!selectDirection(select.value)) select.value = selection?.id || "";
   });
   get("add").addEventListener("click", () => openForm(null));
   get("edit").addEventListener("click", () => openForm(selection));
@@ -309,6 +333,8 @@ export function createResearchDirections({ root, results, language, onSignIn, on
   return {
     setOwner,
     redraw,
+    getSnapshot,
+    selectDirection,
     showInView(show) { root.hidden = !show; },
     reportResults(state) { paperStatus = state; redrawResults(); },
     hasSelection() { return !!selection; },

@@ -6,8 +6,8 @@
   <title>Paperscope — AI Research Hub</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔭</text></svg>">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/app.css?v=20261212b">
-  <script src="assets/js/i18n.js"></script>
+  <link rel="stylesheet" href="assets/css/app.css?v=20261212c">
+  <script src="assets/js/i18n.js?v=20261212c"></script>
   <script>
   if (!["localhost", "127.0.0.1", "[::1]", ""].includes(location.hostname)) window.__PAPERSCOPE_CONFIG__ = {
     SUPABASE_URL: "https://vefqbfgcgfowuczmygmm.supabase.co",
@@ -22,7 +22,7 @@
     <nav class="mode-tabs">
       <button class="mode-tab active" data-mode="feed">📡 <span data-i18n="feed">Feed</span></button>
       <button class="mode-tab" data-mode="curated">🏆 <span data-i18n="curated">Curated</span></button>
-      <button class="mode-tab" data-mode="trending">🔥 <span data-i18n="trending">Trending</span></button>
+      <button class="mode-tab" data-mode="trending">🔥 <span data-i18n="trending">Trends</span></button>
       <button class="mode-tab" data-mode="deadlines">📅 <span data-i18n="deadlines">Deadlines</span></button>
     </nav>
     <input class="search" type="search" placeholder="Search papers / authors / venues..." data-i18n-placeholder="search">
@@ -52,23 +52,11 @@
     </div>
   </header>
 
-  <!-- 第二层：领域栏 -->
-  <nav class="domain-bar">
-    <button class="domain-tab active" data-domain="all" data-i18n="all">All</button>
-    <button class="domain-tab" data-domain="world_model">🌍 World Model</button>
-    <button class="domain-tab" data-domain="physical_ai">🤖 Physical AI</button>
-    <button class="domain-tab" data-domain="medical_ai">🏥 Medical AI</button>
-  </nav>
+  <nav class="domain-bar" id="personal-topic-navigation" aria-label="Research scope" data-i18n-aria-label="personalTopicNavigation"></nav>
 
-  <!-- 精选模式：全宽领域 × 年份 × 期刊/会议选择器 -->
+  <!-- 精选模式：年份与期刊/会议选择器 -->
   <section class="venue-picker curated-only" id="venue-picker">
     <div class="vp-header">
-      <div class="venue-picker-domains" id="venue-picker-domains">
-        <button class="vpd-btn active" data-domain="all" data-i18n="allDomains">🔭 All Domains</button>
-        <button class="vpd-btn world_model" data-domain="world_model">🌍 World Model</button>
-        <button class="vpd-btn physical_ai" data-domain="physical_ai">🤖 Physical AI</button>
-        <button class="vpd-btn medical_ai" data-domain="medical_ai">🏥 Medical AI</button>
-      </div>
       <div class="vp-year-row" id="vp-year-row">
         <span class="vp-year-label" data-i18n="year">Year</span>
         <button class="vpy-btn active" data-year="" data-i18n="all">All</button>
@@ -78,7 +66,9 @@
         <button class="vpy-btn" data-year="2023">2023</button>
       </div>
     </div>
-    <div class="venue-picker-body" id="venue-picker-body" data-i18n="selectDomainHint">👆 Select a domain above to view top venues</div>
+    <div class="venue-picker-body" id="venue-picker-body">
+      <div class="vpc-hint" role="status" data-i18n="loadingVenues">Loading venues…</div>
+    </div>
   </section>
 
   <!-- 主布局：左筛选 / 中列表 / 右面板 -->
@@ -146,8 +136,7 @@
         <h3 data-i18n="favorites">Favorites</h3>
         <label><input type="checkbox" id="filter-favorites"> <span data-i18n="onlyFavorites">Only show favorites</span></label>
       </section>
-      <!-- 分类/期刊会议已移至主区域 venue picker，精选模式不再在侧栏展示 -->
-      <select id="filter-tier" hidden></select>
+      <!-- 精选期刊选择器和论文筛选共用同一个值 -->
       <select id="filter-venue" hidden></select>
       <section>
         <h3 data-i18n="type">Type</h3>
@@ -166,280 +155,21 @@
     </aside>
 
     <div class="main-col">
-      <section class="dashboard feed-only" id="dashboard">
-        <div class="stats-row">
-          <div class="stat-card" data-key="total">
-            <div class="stat-value">—</div>
-            <div class="stat-label" data-i18n="totalArXivPapers">All arXiv Papers</div>
+      <section class="dashboard" id="dashboard">
+        <div class="stats-row" id="personal-topic-cards"></div>
+        <section class="personal-scope" aria-labelledby="personal-scope-title">
+          <div>
+            <h2 class="personal-scope-title" id="personal-scope-title">All arXiv</h2>
+            <p class="personal-scope-status" id="personal-scope-status" role="status"></p>
           </div>
-          <div class="stat-card" data-key="world_model" data-switch-domain="world_model">
-            <div class="stat-value world_model">—</div>
-            <div class="stat-label">World Model</div>
+          <div class="stats-row" id="personal-metric-cards"></div>
+          <div class="chart-panel">
+            <div class="chart-header">
+              <h3 class="chart-title" id="personal-trend-title" data-i18n="publishTrend">Publication trends</h3>
+            </div>
+            <div class="chart-body" id="personal-publication-chart" role="group" aria-labelledby="personal-trend-title"></div>
           </div>
-          <div class="stat-card" data-key="physical_ai" data-switch-domain="physical_ai">
-            <div class="stat-value physical_ai">—</div>
-            <div class="stat-label">Physical AI</div>
-          </div>
-          <div class="stat-card" data-key="medical_ai" data-switch-domain="medical_ai">
-            <div class="stat-value medical_ai">—</div>
-            <div class="stat-label">Medical AI</div>
-          </div>
-        </div>
-
-        <section class="subdomain-section feed-only" id="subdomain-section" hidden>
-          <div class="subdomain-title" data-i18n="subdirThisWeek">Subcategories · New This Week</div>
-          <div class="subdomain-grid" id="subdomain-grid"></div>
         </section>
-
-        <div class="charts-section">
-          <div class="chart-panel">
-            <div class="chart-header">
-              <span class="chart-icon">📈</span>
-              <span class="chart-title" data-i18n="publishTrend">Publication Trends</span>
-              <span class="chart-note" data-i18n="byYearDomain">By Year × Domain</span>
-            </div>
-            <div class="chart-body" id="chart-trends" data-i18n="loading">Loading...</div>
-          </div>
-          <div class="chart-panel">
-            <div class="chart-header">
-              <span class="chart-icon">🔥</span>
-              <span class="chart-title" data-i18n="hotResearchTopics">Hot Research Topics</span>
-              <span class="chart-note" data-i18n="last30Days">Last 30 days</span>
-            </div>
-            <div class="chart-body" id="chart-trending" data-i18n="loading">Loading...</div>
-          </div>
-        </div>
-      </section>
-
-      <section class="trending-view" id="trending-view" hidden>
-        <div class="hot-update-info">
-          <span data-i18n="lastUpdated">Last Updated</span>：<span id="hot-last-updated">—</span>
-          <button class="hot-refresh-btn" id="hot-refresh-btn" data-i18n-title="refresh" title="Refresh">🔄</button>
-        </div>
-        <!-- 领域概览卡片 -->
-        <div class="trending-overview">
-          <div class="overview-card world-model-card">
-            <div class="overview-icon">🌍</div>
-            <div class="overview-content">
-              <h3>World Model</h3>
-              <p class="overview-desc" data-i18n="worldModelDesc">Virtual world construction and simulation</p>
-              <div class="overview-stats">
-                <span class="stat-item">📊 <span class="stat-num">143</span> <span data-i18n="hotTopicsCount">Hot Topics</span></span>
-                <span class="stat-item">📈 <span class="stat-num">+45%</span> <span data-i18n="growthRate">Growth Rate</span></span>
-              </div>
-            </div>
-            <div class="overview-trend up">↑</div>
-          </div>
-          <div class="overview-card physical-ai-card">
-            <div class="overview-icon">🤖</div>
-            <div class="overview-content">
-              <h3>Physical AI</h3>
-              <p class="overview-desc" data-i18n="physicalAIDesc">Physical world perception and control</p>
-              <div class="overview-stats">
-                <span class="stat-item">📊 <span class="stat-num">61</span> <span data-i18n="hotTopicsCount">Hot Topics</span></span>
-                <span class="stat-item">📈 <span class="stat-num">+32%</span> <span data-i18n="growthRate">Growth Rate</span></span>
-              </div>
-            </div>
-            <div class="overview-trend up">↑</div>
-          </div>
-          <div class="overview-card medical-ai-card">
-            <div class="overview-icon">🏥</div>
-            <div class="overview-content">
-              <h3>Medical AI</h3>
-              <p class="overview-desc" data-i18n="medicalAIDesc">Medical health intelligent applications</p>
-              <div class="overview-stats">
-                <span class="stat-item">📊 <span class="stat-num">11</span> <span data-i18n="hotTopicsCount">Hot Topics</span></span>
-                <span class="stat-item">📈 <span class="stat-num">+58%</span> <span data-i18n="growthRate">Growth Rate</span></span>
-              </div>
-            </div>
-            <div class="overview-trend up">↑</div>
-          </div>
-        </div>
-
-        <!-- 热门主题对比 -->
-        <div class="trending-section">
-          <div class="section-header">
-            <h2>🔥 <span data-i18n="trendingComparison">Trending Comparison</span></h2>
-            <p class="section-desc" data-i18n="hotTopicsDesc">Distribution of trending research topics in last 6 months</p>
-          </div>
-          <div class="trending-comparison">
-            <div class="comparison-chart">
-              <div class="chart-title" data-i18n="hotTopicHeat">Hot Topic Heat</div>
-              <div class="bar-chart-container" id="comparison-bars">
-                <div class="loading" data-i18n="loading">Loading...</div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 热度雷达图 -->
-        <div class="trending-section">
-          <div class="section-header">
-            <h2>📡 <span data-i18n="researchRadar">Research Direction Radar</span></h2>
-            <p class="section-desc" data-i18n="radarDesc">Performance of each field in different technical dimensions</p>
-          </div>
-          <div class="radar-container">
-            <div class="radar-chart">
-              <svg viewBox="0 0 480 480">
-                <polygon points="240,70 390,150 390,330 240,410 90,330 90,150" fill="none" stroke="var(--border)" stroke-width="1"/>
-                <polygon points="240,120 330,180 330,300 240,360 150,300 150,180" fill="none" stroke="var(--border)" stroke-width="1"/>
-                <polygon points="240,170 280,210 280,270 240,310 200,270 200,210" fill="none" stroke="var(--border)" stroke-width="1"/>
-                <line x1="240" y1="70" x2="240" y2="410" stroke="var(--border)" stroke-width="1"/>
-                <line x1="90" y1="150" x2="390" y2="330" stroke="var(--border)" stroke-width="1"/>
-                <line x1="90" y1="330" x2="390" y2="150" stroke="var(--border)" stroke-width="1"/>
-                <text x="240" y="40" text-anchor="middle" font-size="14" fill="var(--text-secondary)" data-i18n="radarGen">Generation</text>
-                <text x="415" y="170" text-anchor="start" font-size="14" fill="var(--text-secondary)" data-i18n="radarPhysics">Physics</text>
-                <text x="415" y="330" text-anchor="start" font-size="14" fill="var(--text-secondary)" data-i18n="radarControl">Control</text>
-                <text x="240" y="450" text-anchor="middle" font-size="14" fill="var(--text-secondary)" data-i18n="radarReasoning">Reasoning</text>
-                <text x="65" y="330" text-anchor="end" font-size="14" fill="var(--text-secondary)" data-i18n="radarEfficiency">Efficiency</text>
-                <text x="65" y="170" text-anchor="end" font-size="14" fill="var(--text-secondary)" data-i18n="radarGeneralization">Generalization</text>
-                <polygon class="radar-polygon world-model-radar" points="240,95 330,140 310,240 240,340 170,240 185,140" fill="rgba(99,102,241,0.2)" stroke="#6366f1" stroke-width="2"/>
-                <polygon class="radar-polygon physical-ai-radar" points="240,130 350,190 360,290 240,380 120,290 130,190" fill="rgba(16,185,129,0.2)" stroke="#10b981" stroke-width="2"/>
-                <polygon class="radar-polygon medical-ai-radar" points="240,180 290,220 280,270 240,320 200,270 210,220" fill="rgba(244,63,94,0.2)" stroke="#f43f5e" stroke-width="2"/>
-              </svg>
-              <div class="radar-legend">
-                <span class="legend-item"><span class="legend-dot world-model-dot"></span> World Model</span>
-                <span class="legend-item"><span class="legend-dot physical-ai-dot"></span> Physical AI</span>
-                <span class="legend-item"><span class="legend-dot medical-ai-dot"></span> Medical AI</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 热点主题详细分析 -->
-        <div class="trending-section">
-          <div class="section-header">
-            <h2>🎯 <span data-i18n="deepAnalysis">Hotspot Topic Deep Analysis</span></h2>
-            <p class="section-desc" data-i18n="deepAnalysisDesc">Analysis of core research directions in each field</p>
-          </div>
-          <div class="topics-grid">
-            <div class="topic-card world-model-topic">
-              <div class="topic-header">
-                <span class="topic-icon">🎬</span>
-                <div class="topic-title-row">
-                  <h3>Video Generation</h3>
-                  <span class="topic-tag" data-i18n="coreHotspot">Core Hotspot</span>
-                </div>
-              </div>
-              <p class="topic-desc" data-i18n="videoGenDesc">Video generation technology has recently exploded, with continuous evolution of Diffusion model architectures, significantly improving text-to-video generation quality.</p>
-              <div class="topic-metrics">
-                <span class="metric">🔥 <span data-i18n="heatIndex">Heat Index</span>: 98/100</span>
-                <span class="metric">📈 <span data-i18n="trend">Trend</span>: +45%</span>
-              </div>
-              <div class="topic-keywords">
-                <span>Text-to-Video</span>
-                <span>Diffusion Models</span>
-                <span>Consistency Models</span>
-              </div>
-            </div>
-            <div class="topic-card physical-ai-topic">
-              <div class="topic-header">
-                <span class="topic-icon">🦾</span>
-                <div class="topic-title-row">
-                  <h3>Robotic Manipulation</h3>
-                  <span class="topic-tag" data-i18n="coreHotspot">Core Hotspot</span>
-                </div>
-              </div>
-              <p class="topic-desc" data-i18n="robotManipDesc">Robot manipulation research focuses on dexterous operation and complex environment adaptation, combining large language models for more natural human-machine interaction.</p>
-              <div class="topic-metrics">
-                <span class="metric">🔥 <span data-i18n="heatIndex">Heat Index</span>: 87/100</span>
-                <span class="metric">📈 <span data-i18n="trend">Trend</span>: +32%</span>
-              </div>
-              <div class="topic-keywords">
-                <span>LLM Planning</span>
-                <span>Deformable Objects</span>
-                <span>Skill Learning</span>
-              </div>
-            </div>
-            <div class="topic-card medical-ai-topic">
-              <div class="topic-header">
-                <span class="topic-icon">💊</span>
-                <div class="topic-title-row">
-                  <h3>Drug Discovery</h3>
-                  <span class="topic-tag" data-i18n="emergingHotspot">Emerging Hotspot</span>
-                </div>
-              </div>
-              <p class="topic-desc" data-i18n="drugDiscoveryDesc">AI-assisted drug discovery has become a new growth point, combining molecular simulation and generative models to accelerate the drug development process.</p>
-              <div class="topic-metrics">
-                <span class="metric">🔥 <span data-i18n="heatIndex">Heat Index</span>: 92/100</span>
-                <span class="metric">📈 <span data-i18n="trend">Trend</span>: +58%</span>
-              </div>
-              <div class="topic-keywords">
-                <span>Generative Design</span>
-                <span>Molecular Graph</span>
-                <span>Binding Affinity</span>
-              </div>
-            </div>
-            <div class="topic-card world-model-topic">
-              <div class="topic-header">
-                <span class="topic-icon">✨</span>
-                <div class="topic-title-row">
-                  <h3>Gaussian Splatting</h3>
-                  <span class="topic-tag" data-i18n="tagTechBreakthrough">Tech Breakthrough</span>
-                </div>
-              </div>
-              <p class="topic-desc" data-i18n="gaussianSplattingDesc">3D reconstruction revolution: Gaussian Splatting enables real-time high-quality rendering, accelerating digital twin applications.</p>
-              <div class="topic-metrics">
-                <span class="metric">🔥 <span data-i18n="gaussianHeat">Heat Index: 85/100</span></span>
-                <span class="metric">📈 <span data-i18n="gaussianTrend">Trend: +62%</span></span>
-              </div>
-              <div class="topic-keywords">
-                <span>3D Reconstruction</span>
-                <span>Neural Rendering</span>
-                <span>Real-time</span>
-              </div>
-            </div>
-            <div class="topic-card physical-ai-topic">
-              <div class="topic-header">
-                <span class="topic-icon">🌊</span>
-                <div class="topic-title-row">
-                  <h3>Fluid Dynamics</h3>
-                  <span class="topic-tag" data-i18n="tagFundamental">Fundamental Research</span>
-                </div>
-              </div>
-              <p class="topic-desc" data-i18n="fluidDynamicsDesc">Neural network-based fluid simulation advances with physics priors to improve accuracy and efficiency.</p>
-              <div class="topic-metrics">
-                <span class="metric">🔥 <span data-i18n="fluidHeat">Heat Index: 78/100</span></span>
-                <span class="metric">📈 <span data-i18n="fluidTrend">Trend: +28%</span></span>
-              </div>
-              <div class="topic-keywords">
-                <span>Flow Prediction</span>
-                <span>Navier-Stokes</span>
-                <span>Neural PDE</span>
-              </div>
-            </div>
-            <div class="topic-card medical-ai-topic">
-              <div class="topic-header">
-                <span class="topic-icon">🩻</span>
-                <div class="topic-title-row">
-                  <h3>Medical Imaging</h3>
-                  <span class="topic-tag" data-i18n="tagMature">Mature Application</span>
-                </div>
-              </div>
-              <p class="topic-desc" data-i18n="medicalImagingDesc">Medical image analysis matures with multimodal fusion and self-supervised learning as new directions.</p>
-              <div class="topic-metrics">
-                <span class="metric">🔥 <span data-i18n="medicalHeat">Heat Index: 88/100</span></span>
-                <span class="metric">📈 <span data-i18n="medicalTrend">Trend: +35%</span></span>
-              </div>
-              <div class="topic-keywords">
-                <span>Segmentation</span>
-                <span>Classification</span>
-                <span>Foundation Models</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Trend Predictions -->
-        <div class="trending-section">
-          <div class="section-header">
-            <h2>🔮 <span data-i18n="trendPredictions">Trend Predictions</span></h2>
-            <p class="section-desc" data-i18n="trendPredictionsDesc">Future research direction outlook based on data analysis</p>
-          </div>
-          <div class="predictions-container" id="predictions-container">
-            <div class="loading" data-i18n="loading">Loading...</div>
-          </div>
-        </div>
       </section>
 
       <div id="paper-preview" class="direction-results" hidden>
@@ -574,17 +304,17 @@
           <div class="feature-card">
             <div class="feature-icon feed-icon">📡</div>
             <h3 data-i18n="feed">Feed</h3>
-            <p data-i18n="feature1">Real-time arXiv paper tracking, browse by domain</p>
+            <p data-i18n="feature1">Browse arXiv papers and follow your research directions</p>
           </div>
           <div class="feature-card">
             <div class="feature-icon curated-icon">🏆</div>
             <h3 data-i18n="curated">Curated</h3>
-            <p data-i18n="feature2">Curated top conference papers, filter by venue</p>
+            <p data-i18n="feature2">Browse top conference and journal papers by year and venue</p>
           </div>
           <div class="feature-card">
             <div class="feature-icon trending-icon">🔥</div>
-            <h3 data-i18n="trending">Trending</h3>
-            <p data-i18n="feature3">View citation surging papers, hot research topics</p>
+            <h3 data-i18n="trending">Trends</h3>
+            <p data-i18n="feature3">View publication trends for your selected research scope</p>
           </div>
           <div class="feature-card">
             <div class="feature-icon favorite-icon">⭐</div>
@@ -668,6 +398,6 @@
     </div>
   </div>
 
-  <script type="module" src="assets/js/app.js?v=20261212b"></script>
+  <script type="module" src="assets/js/app.js?v=20261212c"></script>
 </body>
 </html>

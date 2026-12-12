@@ -58,7 +58,7 @@ beforeEach(() => {
   mockFetch(() => assert.fail("Unexpected network request"));
 });
 
-function mountDirections(language = () => "en") {
+function mountDirections(language = () => "en", { onChange, onSelect = () => {} } = {}) {
   const nodes = new Map();
   const get = id => {
     if (!nodes.has(id)) {
@@ -77,7 +77,7 @@ function mountDirections(language = () => "en") {
   form.elements = [get("name"), get("keywords"), get("save"), get("cancel")];
   form.reset = () => { get("name").value = get("keywords").value = ""; };
   const scope = { querySelector: id => get(id.slice("#direction-".length)), querySelectorAll: () => [] };
-  const ui = createResearchDirections({ root: scope, results: scope, language, onSelect() {}, onRetry() {}, onSignIn() {} });
+  const ui = createResearchDirections({ root: scope, results: scope, language, onChange, onSelect, onRetry() {}, onSignIn() {} });
   ui.setOwner({ id: ownerId });
   const selectDirection = id => {
     get("select").value = id;
@@ -85,6 +85,58 @@ function mountDirections(language = () => "en") {
   };
   return { ui, get, selectDirection };
 }
+
+test("shared direction selection follows sidebar availability and reports committed snapshots", async () => {
+  const second = { ...opened, id: "00000000-0000-4000-8000-000000000004", name: "Second direction", keywords: ["second"] };
+  mockFetch(() => Response.json([opened, second]));
+  const snapshots = [];
+  const reloads = [];
+  const { ui, get, selectDirection } = mountDirections(undefined, {
+    onChange: snapshot => snapshots.push(snapshot),
+    onSelect: () => reloads.push(snapshots.at(-1).selectedId),
+  });
+  const empty = { directions: [], selectedId: null, canSelect: false, signedIn: false, loading: false };
+  assert.deepEqual(snapshots[0], empty);
+  assert.deepEqual(snapshots.at(-1), { ...empty, signedIn: true, loading: true });
+  assert.equal(ui.selectDirection(opened.id), false);
+  await setImmediate();
+  const ready = ui.getSnapshot();
+  assert.deepEqual(ready, snapshots.at(-1));
+  assert.deepEqual(ready.directions[0], {
+    id: opened.id, name: opened.name, keywords: opened.keywords, updated_at: opened.updated_at,
+  });
+  ready.directions[0].keywords[0] = "local mutation";
+  assert.equal(ui.getSnapshot().directions[0].keywords[0], "original");
+
+  assert.equal(ui.selectDirection(opened.id), true);
+  assert.equal(get("select").value, opened.id);
+  assert.equal(ui.keywordFor({ title: "The Original paper" }), "original");
+  assert.equal(ui.selectDirection(opened.id), true);
+  assert.equal(ui.selectDirection("stale-id"), false);
+  selectDirection("stale-id");
+  assert.equal(get("select").value, opened.id);
+  assert.deepEqual(reloads, [opened.id]);
+
+  get("edit").emit("click");
+  get("name").value = "Private draft";
+  assert.equal(snapshots.at(-1).canSelect, false);
+  assert.equal(snapshots.at(-1).directions[0].name, opened.name);
+  assert.equal(ui.selectDirection(second.id), false);
+  assert.equal(ui.selectDirection(null), false);
+  assert.equal(get("name").value, "Private draft");
+  get("cancel").emit("click");
+  assert.equal(snapshots.at(-1).canSelect, true);
+
+  selectDirection(second.id);
+  assert.equal(ui.getSnapshot().selectedId, second.id);
+  assert.equal(ui.selectDirection(""), true);
+  assert.equal(get("select").value, "");
+  assert.equal(ui.selectDirection(opened.id), true);
+  ui.setOwner(null);
+  assert.deepEqual(snapshots.at(-1), empty);
+  assert.deepEqual(reloads, [opened.id, second.id, null, opened.id, null]);
+  assert.equal(ui.selectDirection(opened.id), false);
+});
 
 test("update compares the exact revision and exposes a conflict for zero affected rows", async () => {
   const abort = new AbortController();
@@ -177,6 +229,8 @@ for (const method of ["PATCH", "DELETE"]) {
     } else {
       get("delete").emit("click");
     }
+    assert.equal(ui.getSnapshot().canSelect, false);
+    assert.equal(ui.selectDirection(null), false);
     await setImmediate();
     assert.equal(ui.hasSelection(), false);
     assert.equal(get("form").hidden, true);
@@ -214,6 +268,7 @@ test("an account change aborts reconciliation and drops the old draft", async ()
   assert.equal(get("name").value, "");
   assert.equal(get("form").hidden, true);
   assert.deepEqual(get("select").options.map(option => option.value), [""]);
+  assert.deepEqual(ui.getSnapshot().directions, []);
   assert.doesNotMatch(get("notice").textContent, /Old private draft|Name from other tab/);
 });
 

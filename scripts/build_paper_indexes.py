@@ -2,7 +2,7 @@
 
 import argparse
 from collections import Counter, defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -13,12 +13,38 @@ CURATED_DOMAINS = ("world_model", "physical_ai", "medical_ai")
 
 
 def canonical_id(paper_id):
-    match = re.fullmatch(r"(?:arxiv:)?(\d{4}\.\d{4,5})(?:v\d+)?", paper_id)
-    return f"arxiv:{match[1]}" if match else paper_id
+    bare = re.sub(r"^(?:arxiv:\s*|https?://(?:www\.)?arxiv\.org/(?:abs|pdf)/)", "", paper_id.strip(), flags=re.I)
+    bare = re.sub(r"\.pdf$", "", bare, flags=re.I)
+    match = re.fullmatch(r"(\d{4}\.\d{4,5}|[a-z-]+(?:\.[a-z-]+)?/\d{7})(?:v\d+)?", bare, re.I)
+    return f"arxiv:{match[1].lower()}" if match else paper_id
 
 
 def publication_key(paper):
     return str(paper.get("published") or paper.get("published_at") or ""), paper["id"]
+
+
+def paper_stats(papers_by_id):
+    cutoff = datetime.now(timezone.utc).date() - timedelta(days=45)
+    years = Counter()
+    daily = Counter()
+    for _, published, year in papers_by_id.values():
+        try:
+            published_day = date.fromisoformat(published[:10])
+        except ValueError:
+            published_day = None
+        if published_day:
+            year = published_day.year
+            if published_day >= cutoff:
+                daily[published_day.isoformat()] += 1
+        if isinstance(year, str) and year.isdigit():
+            year = int(year)
+        if isinstance(year, int) and 1000 <= year <= 9999:
+            years[year] += 1
+    return {
+        "total": len(papers_by_id),
+        "years": [{"year": year, "count": count} for year, count in sorted(years.items())],
+        "recent_by_date": daily,
+    }
 
 
 def merge_preview(current, papers):
@@ -69,22 +95,15 @@ def build_indexes(data_dir, output_dir=None):
         for paper in papers:
             if isinstance(paper, dict) and isinstance(paper.get("id"), str):
                 paper_id = canonical_id(paper["id"])
-                published = publication_key(paper)[0][:10]
+                published = publication_key(paper)[0]
+                version = re.search(r"v(\d+)$", paper["id"])
+                priority = (int(version[1]) if version else float("inf"), published)
                 previous = feed_metadata.get(paper_id)
-                if previous is None or published > previous[0]:
-                    feed_metadata[paper_id] = (published, paper.get("_domains") or [], paper.get("_tasks") or [])
+                if previous is None or priority > previous[0]:
+                    feed_metadata[paper_id] = (priority, published, paper.get("year"))
+    index["feed_stats"] = paper_stats(feed_metadata)
 
-    recent_cutoff = (datetime.now(timezone.utc).date() - timedelta(days=14)).isoformat()
-    task_counts = {domain: {} for domain in CURATED_DOMAINS}
-    for published, domains, tasks in feed_metadata.values():
-        for domain in set(domains).intersection(task_counts):
-            for task in set(tasks):
-                entry = task_counts[domain].setdefault(task, {"total": 0, "recent": Counter()})
-                entry["total"] += 1
-                if published >= recent_cutoff:
-                    entry["recent"][published] += 1
-    index["task_counts"] = task_counts
-
+    all_venues_by_paper = {}
     for domain in CURATED_DOMAINS:
         venue_by_paper = {}
         for year, months in sorted(manifest.get(domain, {}).items(), reverse=True):
@@ -97,7 +116,10 @@ def build_indexes(data_dir, output_dir=None):
                 key = f"curated:{domain}"
                 previews[key] = merge_preview(previews[key], papers)
         index["venue_counts"][domain] = Counter(venue_by_paper.values())
+        for paper_id, venue in venue_by_paper.items():
+            all_venues_by_paper.setdefault(paper_id, venue)
         previews["curated:all"] = merge_preview(previews["curated:all"], previews[f"curated:{domain}"])
+    index["venue_counts"]["all"] = Counter(all_venues_by_paper.values())
 
     for key, records in previews.items():
         path = output_dir / f"papers_preview_{key.replace(':', '_')}.json"

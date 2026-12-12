@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { createPaperCollection } from "../frontend/assets/js/paper-loading.js";
+import { summarizePaperScope } from "../frontend/assets/js/personal-dashboard.js";
 
 test("a completed recent shard is shown while its neighbour is still pending", async () => {
   let finishSlow;
@@ -45,40 +46,97 @@ test("partial collections retry only failed shards", async () => {
   assert.deepEqual(requests, ["recent", "older", "older"]);
 });
 
-test("paper list opens the preview and waits for an archive action", async () => {
+function openPersonalFeed({ preview, archiveRows, publishedStats }) {
   const app = readFileSync(new URL("../frontend/assets/js/app.js", import.meta.url), "utf8");
-  const loader = app.slice(app.indexOf("let feedTotal = 0;"), app.indexOf("// ========== CCF Deadlines"));
+  const loader = app.slice(app.indexOf("let paperViewGeneration = 0;"), app.indexOf("// ========== CCF Deadlines"));
   const elements = new Map();
   const element = id => {
     if (!elements.has(id)) elements.set(id, Object.assign(new EventTarget(), { replaceChildren() {} }));
     return elements.get(id);
   };
-  const preview = [{ id: "recent" }];
   const archive = {
     loads: 0,
-    async load() { this.loads++; },
-    getState() { return { rows: [{ id: "old" }], status: "ready" }; },
+    async load(onUpdate) {
+      this.loads++;
+      onUpdate({ rows: archiveRows.slice(0, 1), status: "loading" });
+    },
+    getState() { return this.loads ? { rows: archiveRows, status: "ready" } : { rows: [], status: "loading" }; },
   };
   const results = [];
+  const updates = [];
+  let selected = null;
+  const directions = [{ id: "robotics", name: "Robotics", keywords: ["robot"] }];
   const box = {
-    $: element, getFeedCollection: () => archive, state: { mode: "feed", domain: "all", year: "",
+    $: element, getFeedCollection: () => archive, state: { mode: "feed", year: "",
       paperType: [], sortBy: "published_at" },
-    document: { body: { classList: { remove() {} } } }, paperPage: 0, paperLoadStatus: "ready",
-    currentLang: "en", researchDirections: { showInView() {}, reportResults() {}, hasSelection: () => false },
+    document: { body: { classList: { remove() {}, add() {} } } }, paperPage: 0, paperLoadStatus: "ready",
+    currentLang: "en",
+    researchDirections: { showInView() {}, reportResults() {}, hasSelection: () => selected !== null },
+    personalDashboard: { setDirections() {}, update: view => updates.push(view) },
+    createDirectionMatcher: keywords => row => keywords.some(keyword => row.title?.includes(keyword)),
     paperPreviewCache: new Map([["feed", preview]]), loadPaperPreview: async () => preview,
+    loadPaperIndex: async () => publishedStats && { feed_stats: publishedStats },
     stopDdlTicker() {}, stopDdlRefresh() {}, removeLoadingMoreBanner() {}, showLoadingMoreBanner() {},
-    applyFeedFilters: rows => rows, render: rows => results.push(rows[0]?.id),
-    publishedTaskCounts: {}, esc: String,
+    applyFeedFilters: rows => selected ? rows.filter(row => row.title?.includes("robot")) : rows,
+    render: rows => results.push(rows.map(row => row.id)), summarizePaperScope, setTimeout, esc: String,
   };
   runInNewContext(loader, box);
+  function select(id) {
+    selected = id;
+    box.setDashboardDirections({ directions, selectedId: selected });
+    return box.reload();
+  }
+  return { box, select, archive, results, updates, element };
+}
+
+test("paper list opens the preview and waits for an archive action", async () => {
+  const { box, archive, results, updates, element } = openPersonalFeed({
+    preview: [{ id: "recent" }],
+    archiveRows: [{ id: "old" }],
+    publishedStats: { total: 55, years: [{ year: 2026, count: 55 }] },
+  });
   await box.reload();
-  assert.deepEqual(results, ["recent"]);
+  assert.deepEqual(results, [["recent"]]);
   assert.equal(archive.loads, 0);
   assert.equal(element("#paper-preview").hidden, false);
+  assert.equal(updates.at(-1).metrics.total, 55);
+  assert.equal(updates.at(-1).status, "ready");
 
   element("#paper-load-history").dispatchEvent(new Event("click"));
   await new Promise(setImmediate);
   assert.equal(archive.loads, 1);
-  assert.deepEqual(results, ["recent", "old"]);
+  assert.deepEqual(results, [["recent"], ["old"], ["old"]]);
   assert.equal(element("#paper-preview").hidden, true);
+});
+
+test("choosing a topic updates paper results and scope statistics together", async () => {
+  const { box, select, archive, results, updates, element } = openPersonalFeed({
+    preview: [{ id: "recent" }],
+    archiveRows: [
+      { id: "match-current", title: "robot motion", year: 2026 },
+      { id: "non-match", title: "text analysis", year: 2026 },
+      { id: "match-old", title: "robot sensing", year: 2024 },
+    ],
+    publishedStats: { total: 3, years: [{ year: 2024, count: 1 }, { year: 2026, count: 2 }] },
+  });
+  await box.reload();
+  await select("robotics");
+  assert.equal(archive.loads, 1);
+  assert.deepEqual(results.at(-1), ["match-current", "match-old"]);
+  assert(updates.some(view => view.status === "loading" && view.metrics?.total === 1));
+  assert.equal(updates.at(-1).metrics.total, 2);
+  assert.equal(updates.at(-1).allTotal, 3);
+  assert.equal(updates.at(-1).counts.robotics, 2);
+  assert.equal(element("#paper-preview").hidden, true);
+
+  box.state.mode = "trending";
+  await box.reload();
+  assert.equal(element("#paper-list").hidden, true);
+  assert.equal(element("#dashboard").hidden, false);
+  assert.equal(updates.at(-1).metrics.total, 2);
+
+  box.state.mode = "feed";
+  await select(null);
+  assert.equal(updates.at(-1).metrics.total, 3);
+  assert.deepEqual(results.at(-1), ["recent"]);
 });
