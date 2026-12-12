@@ -1,3 +1,5 @@
+import { createResearchLogo, normalizeResearchLogo } from "./research-logos.js?v=20261212g";
+
 const COPY = {
   en: {
     all: "All arXiv",
@@ -15,6 +17,8 @@ const COPY = {
     preview: "Counts are based on the recent preview.",
     classifying: "AI is classifying papers. Counts cover the papers classified so far.",
     classifyingProgress: "AI has classified {classified} of {total} indexed arXiv papers.",
+    classifyingRecentProgress: "AI has classified {classified} of {total} recent papers.",
+    backfillingProgress: "Older papers are being classified. {classified} of {total} indexed arXiv papers are complete.",
     backfilling: "Backfilling history. The latest seven days are complete.",
     classificationError: "Could not load AI classification results.",
     topicLoading: "Loading AI matches",
@@ -24,6 +28,8 @@ const COPY = {
     topicError: "AI matches unavailable",
     topicHistory: "Historical count pending",
     chartLabel: "Publications by year",
+    chartLegend: "Compare research directions",
+    chartOverlap: "A paper can count in more than one direction.",
     chartEmpty: "No publication-year data.",
     chartLoading: "Waiting for publication-year data…",
   },
@@ -43,6 +49,8 @@ const COPY = {
     preview: "统计基于近期论文预览。",
     classifying: "AI 正在归类，当前统计基于已完成归类的论文。",
     classifyingProgress: "AI 已归类 {classified} 篇，本站共收录 {total} 篇 arXiv 论文。",
+    classifyingRecentProgress: "近期论文已归类 {classified} / {total} 篇。",
+    backfillingProgress: "正在补齐历史论文，累计已归类 {classified} / {total} 篇。",
     backfilling: "正在补齐历史，最近 7 天已完成归类。",
     classificationError: "无法加载 AI 归类结果。",
     topicLoading: "正在加载 AI 匹配结果",
@@ -52,6 +60,8 @@ const COPY = {
     topicError: "AI 匹配结果暂不可用",
     topicHistory: "等待历史统计",
     chartLabel: "各年发表量",
+    chartLegend: "按研究方向对比",
+    chartOverlap: "同一篇论文可计入多个方向。",
     chartEmpty: "暂无发表年份数据。",
     chartLoading: "正在加载发表年份数据…",
   },
@@ -60,6 +70,12 @@ const COPY = {
 const DAY = 86_400_000;
 const ARXIV_ID = /^(\d{4}\.\d{4,5}|[a-z-]+(?:\.[a-z-]+)?\/\d{7})(?:v(\d+))?$/i;
 const METRICS = ["total", "recent7", "recent30"];
+const TOPIC_TONES = ["indigo", "emerald", "rose"];
+const LOGO_TONES = new Map([
+  ["heart-pulse", "rose"], ["microscope", "rose"], ["dna", "rose"],
+  ["robot", "emerald"], ["leaf", "emerald"], ["satellite", "emerald"],
+  ["brain", "indigo"], ["orbit", "indigo"], ["network", "indigo"],
+]);
 const TOPIC_STATUS = {
   loading: "topicLoading", pending: "topicPending", partial: "topicPartial",
   backfilling: "topicBackfilling", error: "topicError", history: "topicHistory",
@@ -85,6 +101,14 @@ function paperIdentity(id) {
   const arxiv = bare.match(ARXIV_ID);
   if (!arxiv) return { key: raw, version: Infinity };
   return { key: `arxiv:${arxiv[1].toLowerCase()}`, version: arxiv[2] ? Number(arxiv[2]) : Infinity };
+}
+
+function topicTone(direction) {
+  if (!direction) return "slate";
+  const logoTone = LOGO_TONES.get(direction.logo);
+  if (logoTone) return logoTone;
+  const hash = Array.from(direction.id).reduce((value, char) => (value * 31 + char.charCodeAt(0)) >>> 0, 0);
+  return TOPIC_TONES[hash % TOPIC_TONES.length];
 }
 
 function publicationDate(value) {
@@ -138,8 +162,13 @@ export function summarizePaperScope(papers, now = Date.now()) {
 
 const isCount = value => Number.isFinite(value) && value >= 0;
 
+function countsByYear(rows) {
+  return new Map((rows ?? []).filter(row => validYear(row?.year) !== null && isCount(row.count))
+    .map(({ year, count }) => [Number(year), count]));
+}
+
 export function createPersonalDashboard({
-  navigation, cards, metrics, chart, scopeTitle, scopeStatus, language, onSelect,
+  navigation, cards, metrics, chart, chartLegend, chartNote, scopeTitle, scopeStatus, language, onSelect,
 }) {
   const document = navigation.ownerDocument;
   const create = (tag, className) => {
@@ -161,6 +190,8 @@ export function createPersonalDashboard({
 
   function topicCard(index) {
     const element = button("personal-topic-card");
+    const heading = create("span", "personal-topic-heading");
+    const emblem = create("span", "personal-topic-emblem");
     const label = create("span", "personal-topic-title");
     const numbers = create("span", "personal-topic-numbers");
     const total = create("span", "personal-topic-total");
@@ -171,7 +202,8 @@ export function createPersonalDashboard({
     const status = create("span", "personal-topic-membership");
     total.append(value, unit);
     numbers.append(total, daily);
-    element.append(label, numbers, keywords, status);
+    heading.append(emblem, label);
+    element.append(heading, numbers, keywords, status);
 
     const prefix = `${cards.id || "personal-topic-cards"}-${index}`;
     label.id = prefix + "-title";
@@ -181,7 +213,7 @@ export function createPersonalDashboard({
     status.id = prefix + "-status";
     element.setAttribute("aria-labelledby", label.id);
     element.setAttribute("aria-describedby", [total.id, daily.id, keywords.id, status.id].join(" "));
-    return { element, label, value, unit, daily, keywords, status };
+    return { element, emblem, label, value, unit, daily, keywords, status };
   }
 
   let directions = [];
@@ -194,6 +226,7 @@ export function createPersonalDashboard({
   let counts = {};
   let todayCounts = {};
   let membershipStatuses = {};
+  let yearsByTopic = {};
   let scope = { status: "loading", metrics: null };
   let controls = [];
 
@@ -202,7 +235,7 @@ export function createPersonalDashboard({
   scopeStatus.setAttribute("aria-live", "polite");
   chart.setAttribute("role", "group");
   const metricCards = METRICS.map(key => {
-    const entry = stat(create("div", "stat-card personal-metric"));
+    const entry = stat(create("div", "personal-metric"));
     entry.element.dataset.key = key;
     return entry;
   });
@@ -211,43 +244,101 @@ export function createPersonalDashboard({
   function rebuildControls() {
     controls = [null, ...directions.map(({ id }) => id)].map((id, index) => {
       const tab = button("domain-tab personal-topic-tab");
+      const tabIcon = create("span", "personal-topic-tab-icon");
+      const tabLabel = create("span", "personal-topic-tab-label");
+      tab.append(tabIcon, tabLabel);
+      const legend = button("personal-trend-key");
+      const swatch = create("span", "personal-trend-swatch");
+      swatch.setAttribute("aria-hidden", "true");
+      const legendLabel = create("span", "personal-trend-key-label");
+      legend.append(swatch, legendLabel);
       const card = topicCard(index);
-      for (const control of [tab, card.element]) {
+      for (const control of [tab, card.element, legend]) {
         control.dataset.directionId = id ?? "";
         control.addEventListener("click", () => {
           if (!control.disabled) onSelect(id);
         });
       }
       if (id === null) card.element.dataset.key = "total";
-      return { id, tab, card };
+      return { id, tab, tabIcon, tabLabel, card, legend, legendLabel };
     });
     navigation.replaceChildren(...controls.map(({ tab }) => tab), directionStatus);
     cards.replaceChildren(...controls.map(({ card }) => card.element));
+    chartLegend.replaceChildren(...controls.map(({ legend }) => legend));
+  }
+
+  function bar(count, max) {
+    const track = create("span", "personal-trend-track");
+    track.setAttribute("aria-hidden", "true");
+    const fill = create("span", "personal-trend-fill");
+    fill.style.width = `${isCount(count) ? count / max * 100 : 0}%`;
+    track.append(fill);
+    return track;
   }
 
   function renderChart(strings, format) {
     chart.setAttribute("aria-label", strings.chartLabel);
-    const years = (scope.metrics?.years ?? []).filter(row => validYear(row?.year) !== null && isCount(row.count))
-      .sort((a, b) => a.year - b.year);
+    chartLegend.setAttribute("aria-label", strings.chartLegend);
+    chartLegend.hidden = !directions.length;
+    const totals = countsByYear(scope.metrics?.years);
+    // The saved series cover the archive. Use the active scope on filtered views.
+    const compare = selectedId === null && !scope.filtered;
+    const series = compare ? directions.filter(({ id }) => Array.isArray(yearsByTopic[id]))
+      .map(direction => ({ direction, years: countsByYear(yearsByTopic[direction.id]) })) : [];
+    const keys = new Set(totals.keys());
+    for (const { years } of series) for (const year of years.keys()) keys.add(year);
+    const years = [...keys].sort((a, b) => a - b);
+    chartNote.hidden = !series.length;
+    chartNote.textContent = series.length ? strings.chartOverlap : "";
+
     if (!years.length) {
       const empty = create("p", "personal-trend-empty");
       empty.textContent = ["loading", "classifying", "backfilling"].includes(scope.status) ? strings.chartLoading : strings.chartEmpty;
       chart.replaceChildren(empty);
       return;
     }
-    const max = Math.max(1, ...years.map(row => row.count));
-    const rows = years.map(({ year, count }) => {
+    const max = series.length ? Math.max(1, ...series.flatMap(({ years }) => [...years.values()]))
+      : Math.max(1, ...totals.values());
+    const rows = years.map(year => {
+      if (series.length) {
+        const group = create("div", "personal-trend-year-group");
+        const heading = create("div", "personal-trend-year-heading");
+        const yearLabel = create("span", "personal-trend-year");
+        yearLabel.textContent = String(year);
+        heading.append(yearLabel);
+        if (totals.has(year)) {
+          const overall = create("span", "personal-trend-year-total");
+          overall.textContent = `${strings.all} · ${format(totals.get(year))}`;
+          heading.append(overall);
+        }
+        group.append(heading);
+        const rowsByDirection = series.map(({ direction, years: directionYears }) => {
+          const status = membershipStatuses[direction.id];
+          const count = directionYears.get(year) ?? (status === "partial" || status === "backfilling" ? null : 0);
+          return { direction, count };
+        });
+        if (rowsByDirection.every(({ count }) => count === null)) return group;
+        for (const { direction, count } of rowsByDirection) {
+          const row = create("div", "personal-trend-row personal-trend-series");
+          row.dataset.tone = topicTone(direction);
+          row.dataset.directionId = direction.id;
+          const label = create("span", "personal-trend-series-name");
+          label.textContent = direction.name;
+          label.title = direction.name;
+          const countLabel = create("span", "personal-trend-count");
+          countLabel.textContent = format(count);
+          row.append(label, bar(count, max), countLabel);
+          group.append(row);
+        }
+        return group;
+      }
       const row = create("div", "personal-trend-row");
       const yearLabel = create("span", "personal-trend-year");
       yearLabel.textContent = String(year);
-      const track = create("div", "personal-trend-track");
-      track.setAttribute("aria-hidden", "true");
-      const fill = create("div", "personal-trend-fill");
-      fill.style.width = `${count / max * 100}%`;
-      track.append(fill);
+      const count = totals.get(year);
       const countLabel = create("span", "personal-trend-count");
       countLabel.textContent = format(count);
-      row.append(yearLabel, track, countLabel);
+      row.append(yearLabel, bar(count, max), countLabel);
       return row;
     });
     chart.replaceChildren(...rows);
@@ -261,14 +352,22 @@ export function createPersonalDashboard({
 
     directionStatus.hidden = !signedIn || !loading;
     directionStatus.textContent = directionStatus.hidden ? "" : strings.directionsLoading;
-    controls.forEach(({ id, tab, card }, index) => {
+    controls.forEach(({ id, tab, tabIcon, tabLabel, card, legend, legendLabel }, index) => {
       const direction = id === null ? null : directions[index - 1];
       const label = direction?.name ?? strings.all;
       const selected = id === selectedId;
       const count = id === null ? allTotal : (Object.hasOwn(counts, id) ? counts[id] : null);
       const today = id === null ? allToday : (Object.hasOwn(todayCounts, id) ? todayCounts[id] : null);
-      tab.textContent = label;
+      tabLabel.textContent = label;
       card.label.textContent = label;
+      const logo = direction?.logo ?? "arxiv";
+      if (card.logo !== logo) {
+        card.logo = logo;
+        card.emblem.replaceChildren(createResearchLogo(document, logo));
+        tabIcon.replaceChildren(createResearchLogo(document, logo));
+      }
+      const tone = topicTone(direction);
+      tab.dataset.tone = card.element.dataset.tone = legend.dataset.tone = tone;
       card.value.textContent = format(count);
       card.unit.textContent = " " + strings.topicPapers;
       const knownToday = isCount(today);
@@ -280,6 +379,7 @@ export function createPersonalDashboard({
       card.status.dataset.status = status;
       card.status.textContent = Object.hasOwn(TOPIC_STATUS, status) ? strings[TOPIC_STATUS[status]] : "";
       card.status.hidden = !card.status.textContent;
+      legendLabel.textContent = card.status.hidden ? label : `${label} · ${card.status.textContent}`;
       card.keywords.hidden = !direction?.keywords.length;
       if (card.terms !== direction?.terms) {
         card.terms = direction?.terms;
@@ -289,19 +389,27 @@ export function createPersonalDashboard({
           return tag;
         }));
       }
-      for (const control of [tab, card.element]) {
+      for (const control of [tab, card.element, legend]) {
         control.disabled = id !== null && (!canSelect || loading);
         control.classList.toggle("active", selected);
         control.setAttribute("aria-pressed", String(selected));
       }
     });
 
-    scopeTitle.textContent = scope.scopeLabel || directions.find(({ id }) => id === selectedId)?.name || strings.all;
+    const activeDirection = directions.find(({ id }) => id === selectedId);
+    chart.dataset.tone = topicTone(activeDirection);
+    scopeTitle.textContent = scope.scopeLabel || activeDirection?.name || strings.all;
     let notice = strings[scope.status] ?? "";
     if (scope.status === "loading" && scope.metrics) notice = strings.loadingWithMetrics;
-    if (scope.status === "classifying" && isCount(scope.coverage?.classified) && isCount(scope.coverage?.corpus_total)) {
-      notice = strings.classifyingProgress.replace("{classified}", format(scope.coverage.classified))
-        .replace("{total}", format(scope.coverage.corpus_total));
+    const coverage = scope.coverage;
+    if (scope.status === "classifying" && isCount(coverage?.priority_classified) && coverage.priority_total > 0) {
+      notice = strings.classifyingRecentProgress.replace("{classified}", format(coverage.priority_classified))
+        .replace("{total}", format(coverage.priority_total));
+    } else if (["classifying", "backfilling"].includes(scope.status) &&
+               isCount(coverage?.classified) && isCount(coverage?.corpus_total)) {
+      const progress = scope.status === "backfilling" ? strings.backfillingProgress : strings.classifyingProgress;
+      notice = progress.replace("{classified}", format(coverage.classified))
+        .replace("{total}", format(coverage.corpus_total));
     }
     scopeStatus.textContent = notice;
     scopeStatus.hidden = !notice;
@@ -321,9 +429,10 @@ export function createPersonalDashboard({
                     signedIn: authenticated, loading: pending }) {
       const visible = authenticated ? next
         .filter(direction => typeof direction?.id === "string" && direction.id && typeof direction.name === "string")
-        .map(({ id, name, keywords, semantic_enabled }) => {
+        .map(({ id, name, keywords, semantic_enabled, logo }) => {
           const savedKeywords = Array.isArray(keywords) ? keywords : [];
-          return { id, name, keywords: savedKeywords, terms: JSON.stringify(savedKeywords), semantic: semantic_enabled === true };
+          return { id, name, keywords: savedKeywords, terms: JSON.stringify(savedKeywords),
+                   semantic: semantic_enabled === true, logo: normalizeResearchLogo(logo) };
         }) : [];
       const target = visible.find(({ id }) => id === nextId) ?? null;
       const former = directions.find(({ id }) => id === selectedId);
@@ -339,6 +448,7 @@ export function createPersonalDashboard({
         counts = {};
         todayCounts = {};
         membershipStatuses = {};
+        yearsByTopic = {};
       }
       directions = visible;
       selectedId = target?.id ?? null;
@@ -350,11 +460,13 @@ export function createPersonalDashboard({
     },
 
     update({ scopeLabel, metrics: nextMetrics, status, allTotal: total, counts: nextCounts,
-             allToday: today, todayCounts: nextTodayCounts, membershipStatuses: nextMembershipStatuses, coverage }) {
-      scope = { scopeLabel, metrics: nextMetrics, status, coverage };
+             allToday: today, todayCounts: nextTodayCounts, membershipStatuses: nextMembershipStatuses,
+             coverage, yearsByTopic: nextYearsByTopic, filtered }) {
+      scope = { scopeLabel, metrics: nextMetrics, status, coverage, filtered };
       counts = signedIn ? nextCounts ?? {} : {};
       todayCounts = signedIn ? nextTodayCounts ?? {} : {};
       membershipStatuses = signedIn ? nextMembershipStatuses ?? {} : {};
+      yearsByTopic = signedIn ? nextYearsByTopic ?? {} : {};
       if (total !== undefined) allTotal = total;
       if (today !== undefined) allToday = today;
       render();

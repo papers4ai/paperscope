@@ -1,6 +1,7 @@
 import {
   listResearchDirections, createResearchDirection, updateResearchDirection, deleteResearchDirection,
-} from "./research-directions-api.js?v=20261212e";
+} from "./research-directions-api.js?v=20261212g";
+import { createResearchLogo, normalizeResearchLogo, RESEARCH_LOGOS } from "./research-logos.js?v=20261212g";
 
 function normalizeKeyword(value) {
   return String(value ?? "").normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
@@ -42,6 +43,7 @@ const COPY = {
     hint: "Separate keywords with commas or new lines. Any one can match.",
     semanticHint: "Optional hints for the model. Separate keywords with commas or new lines.",
     semantic: "AI semantic matching", literal: "Keyword matching",
+    logo: "Card icon",
     semanticDisclosure: "When enabled, Paperscope sends this direction's name and keyword hints along with public paper titles and abstract excerpts to the configured AI model provider.",
     loading: "Loading directions…", empty: "Add a direction to find relevant papers.",
     failed: "Could not load directions.", saveFailed: "Could not save. Try again.",
@@ -71,6 +73,7 @@ const COPY = {
     hint: "用逗号或换行分隔。标题或摘要命中任意一个词即可。",
     semanticHint: "可选，用于提示模型。多个关键词用逗号或换行分隔。",
     semantic: "AI 语义匹配", literal: "关键词匹配",
+    logo: "卡片图标",
     semanticDisclosure: "开启后，Paperscope 会将此方向的名称、关键词提示，以及公开论文的标题和摘要片段发送给配置的 AI 模型服务商。",
     loading: "正在加载研究方向…", empty: "新增方向，查找相关论文。",
     failed: "研究方向加载失败。", saveFailed: "保存失败，请重试。",
@@ -102,6 +105,7 @@ export function createResearchDirections({ root, results, language, onSignIn, on
   const nameInput = get("name");
   const keywordInput = get("keywords");
   const semanticInput = get("semantic");
+  const logoPicker = get("logo-picker");
   const resultText = results.querySelector("#direction-result-text");
   const retry = results.querySelector("#direction-retry");
   const strings = () => COPY[language()] || COPY.en;
@@ -117,14 +121,39 @@ export function createResearchDirections({ root, results, language, onSignIn, on
   let notice = "";
   let paperStatus = null;
 
+  const logoButtons = RESEARCH_LOGOS.map(option => {
+    const document = logoPicker.ownerDocument;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "research-logo-option";
+    button.append(createResearchLogo(document, option.id));
+    button.addEventListener("click", () => {
+      if (!editing || busy) return;
+      editing.logo = option.id;
+      renderLogoOptions();
+    });
+    return { option, button };
+  });
+  logoPicker.replaceChildren(...logoButtons.map(({ button }) => button));
+
+  function renderLogoOptions() {
+    const locale = language() === "zh" ? "zh" : "en";
+    for (const { option, button } of logoButtons) {
+      button.title = option[locale];
+      button.setAttribute("aria-label", option[locale]);
+      button.setAttribute("aria-pressed", String(option.id === editing?.logo));
+    }
+  }
+
   function canSelectDirection() {
     return !!owner && !busy && listState === "ready" && editing === null && rows.length > 0;
   }
 
   function getSnapshot() {
     return {
-      directions: rows.map(({ id, name, keywords, updated_at, semantic_enabled }) => ({
+      directions: rows.map(({ id, name, keywords, updated_at, semantic_enabled, logo }) => ({
         id, name, keywords: [...keywords], updated_at, semantic_enabled: semantic_enabled === true,
+        logo: normalizeResearchLogo(logo),
       })),
       selectedId: selection?.id ?? null,
       canSelect: canSelectDirection(),
@@ -222,6 +251,7 @@ export function createResearchDirections({ root, results, language, onSignIn, on
     get("notice").textContent = messages.filter(Boolean).join(" ");
     form.hidden = editing === null;
     for (const input of form.elements) input.disabled = busy;
+    if (editing) renderLogoOptions();
     get("save").textContent = review ? copy.replaceWithDraft : copy.save;
     get("save").disabled = !ready;
     redrawResults();
@@ -242,7 +272,7 @@ export function createResearchDirections({ root, results, language, onSignIn, on
       if (reconcileId) {
         const latest = rows.find(row => row.id === reconcileId);
         if (latest && editing?.id === reconcileId) {
-          editing = { id: latest.id, updatedAt: latest.updated_at, review: latest };
+          editing = { ...editing, updatedAt: latest.updated_at, review: latest };
           notice = "conflict";
         } else if (!latest) {
           if (editing?.id === reconcileId) {
@@ -287,7 +317,8 @@ export function createResearchDirections({ root, results, language, onSignIn, on
   }
 
   function openForm(row) {
-    editing = { id: row?.id, updatedAt: row?.updated_at };
+    const logo = normalizeResearchLogo(row?.logo);
+    editing = { id: row?.id, updatedAt: row?.updated_at, logo, initialLogo: logo };
     nameInput.value = row?.name || "";
     keywordInput.value = row?.keywords.join("\n") || "";
     semanticInput.checked = row ? row.semantic_enabled === true : true;
@@ -345,6 +376,7 @@ export function createResearchDirections({ root, results, language, onSignIn, on
         ...parseDirection(nameInput.value, keywordInput.value, { semanticEnabled }),
         semantic_enabled: semanticEnabled,
       };
+      if (!editing.id || editing.logo !== editing.initialLogo) values.logo = editing.logo;
     } catch (error) {
       notice = error.message;
       redraw();
@@ -360,7 +392,12 @@ export function createResearchDirections({ root, results, language, onSignIn, on
         rows.sort((a, b) => a.name.localeCompare(b.name, language()));
         editing = null;
         form.reset();
-        choose(row);
+        if (selection?.id === row.id && selection.updated_at === row.updated_at) {
+          selection = row;
+          redraw();
+        } else {
+          choose(row);
+        }
       };
     }, "saveFailed");
   });

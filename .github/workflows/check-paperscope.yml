@@ -51,3 +51,7 @@ jobs:
           docker cp backend/db/migrations/006_add_research_direction_memberships.sql "$TEST_DB_CONTAINER:/tmp/rls-check/backend/db/migrations/006_add_research_direction_memberships.sql"
           docker exec "$TEST_DB_CONTAINER" createdb -U postgres membership_rls
           docker exec "$TEST_DB_CONTAINER" psql -X -U postgres -d membership_rls -f /tmp/rls-check/tests/research-direction-memberships-rls.sql
+          docker cp tests/research-direction-logos-rls.sql "$TEST_DB_CONTAINER:/tmp/rls-check/tests/research-direction-logos-rls.sql"
+          docker cp backend/db/migrations/007_add_research_direction_logos.sql "$TEST_DB_CONTAINER:/tmp/rls-check/backend/db/migrations/007_add_research_direction_logos.sql"
+          docker exec "$TEST_DB_CONTAINER" createdb -U postgres logos_rls
+          docker exec "$TEST_DB_CONTAINER" psql -X -U postgres -d logos_rls -f /tmp/rls-check/tests/research-direction-logos-rls.sql

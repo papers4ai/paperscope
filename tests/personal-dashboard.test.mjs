@@ -35,8 +35,11 @@ class Element extends EventTarget {
 }
 
 function mount() {
-  const document = { createElement: tag => new Element(document, tag) };
-  const nodes = Object.fromEntries(["navigation", "cards", "metrics", "chart", "scopeTitle", "scopeStatus"]
+  const document = {
+    createElement: tag => new Element(document, tag),
+    createElementNS: (_, tag) => new Element(document, tag),
+  };
+  const nodes = Object.fromEntries(["navigation", "cards", "metrics", "chart", "chartLegend", "chartNote", "scopeTitle", "scopeStatus"]
     .map(id => [id, document.createElement("div")]));
   const selected = [];
   let locale = "en";
@@ -92,7 +95,7 @@ test("the All control is always present and the private pill and card select the
   const privateCard = cards.children[1];
   assert.equal(privatePill.textContent, privateName);
   assert.equal(privateCard.children[0].textContent, privateName);
-  assert.equal(privateCard.getAttribute("aria-labelledby"), privateCard.children[0].id);
+  assert.equal(privateCard.getAttribute("aria-labelledby"), privateCard.children[0].children[1].id);
   assert.match(privateCard.getAttribute("aria-describedby"), /-total.*-daily.*-keywords.*-status/);
   assert.equal(privatePill.classList.contains("personal-topic-tab"), true);
   assert.equal(privateCard.classList.contains("personal-topic-card"), true);
@@ -111,6 +114,20 @@ test("the All control is always present and the private pill and card select the
   assert.equal(privatePill.classList.contains("active"), true);
   assert.equal(cards.children[0].getAttribute("aria-pressed"), "false");
   assert.deepEqual(statValues(cards), ["120", "—", "—"]);
+});
+
+test("updating only the logo replaces the symbol and keeps the card and its counts", () => {
+  const { cards, dashboard } = mount();
+  dashboard.setDirections(readyDirections);
+  dashboard.update({ metrics: null, status: "ready", allTotal: 100, counts: { [topic.id]: 20 } });
+  const card = cards.children[1];
+  const reference = button => button.children[0].children[0].children[0].children[0].getAttribute("href");
+  assert.match(reference(cards.children[0]), /#arxiv$/);
+  assert.match(reference(card), /#compass$/);
+  dashboard.setDirections({ ...readyDirections, directions: [{ ...topic, logo: "microscope" }, otherTopic] });
+  assert.equal(cards.children[1], card);
+  assert.match(reference(card), /#microscope$/);
+  assert.equal(statValues(cards)[1], "20");
 });
 
 test("the daily badges distinguish known zero from unavailable counts and display private tags as text", () => {
@@ -206,6 +223,46 @@ test("renders provisional scoped statistics and the year chart without reinstall
   assert.equal(chart.children[0].children[1].children[0].style.width, "50%");
   assert.equal(chart.children[1].children[1].children[0].style.width, "100%");
   assert.equal(chart.children[1].children[2].textContent, "20");
+});
+
+test("publication trends keep overlapping direction counts independent and let the legend change scope", () => {
+  const { dashboard, chart, chartLegend, chartNote, selected } = mount();
+  dashboard.setDirections({ ...readyDirections, directions: [{ ...topic, logo: "dna" }, { ...otherTopic, logo: "robot" }] });
+  const view = {
+    status: "ready",
+    metrics: { years: [{ year: 2025, count: 13 }, { year: 2026, count: 20 }] },
+    counts: { [topic.id]: 16, [otherTopic.id]: 9 },
+    yearsByTopic: { [topic.id]: [{ year: 2026, count: 16 }], [otherTopic.id]: [{ year: 2026, count: 9 }] },
+    membershipStatuses: { [otherTopic.id]: "backfilling" },
+  };
+  dashboard.update(view);
+  assert.equal(chartLegend.hidden, false);
+  assert.equal(chartLegend.children[0].getAttribute("aria-pressed"), "true");
+  assert.match(chartLegend.children[2].textContent, /Backfilling history/);
+  assert.equal(chartNote.hidden, false);
+  assert.match(chartNote.textContent, /more than one/);
+  const [prior, latest] = chart.children;
+  assert.deepEqual(prior.children.slice(1).map(row => row.children[2].textContent), ["0", "—"]);
+  assert.equal(latest.children[0].children[1].textContent, "All arXiv · 20");
+  assert.deepEqual(latest.children.slice(1).map(row => [row.dataset.tone, row.children[2].textContent]),
+    [["rose", "16"], ["emerald", "9"]]);
+  const directionLegend = chartLegend.children[1];
+  directionLegend.click();
+  assert.deepEqual(selected, [topic.id]);
+
+  dashboard.setDirections({ ...readyDirections, selectedId: topic.id });
+  assert.strictEqual(chartLegend.children[1], directionLegend);
+  dashboard.update({ ...view, metrics: { years: view.yearsByTopic[topic.id] } });
+  assert.equal(directionLegend.getAttribute("aria-pressed"), "true");
+  assert.equal(chart.children[0].children[2].textContent, "16");
+  assert.equal(chartNote.hidden, true);
+
+  dashboard.setDirections(readyDirections);
+  dashboard.update({ ...view, filtered: true, metrics: { years: [{ year: 2026, count: 3 }] } });
+  assert.equal(chart.children[0].children[2].textContent, "3");
+  dashboard.setDirections({ ...readyDirections, signedIn: false });
+  assert.equal(chartLegend.hidden, true);
+  assert.equal(chartLegend.children.length, 1);
 });
 
 test("clears stale topic state on sign-out and never promotes filtered counts to the All card", () => {

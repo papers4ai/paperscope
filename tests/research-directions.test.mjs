@@ -22,9 +22,9 @@ globalThis.Option = class {
 };
 
 const { onAuthStateChange } = await import("../frontend/assets/js/supabase.js?v=20261212b");
-const { listResearchDirections, updateResearchDirection } = await import("../frontend/assets/js/research-directions-api.js?v=20261212e");
-const { createResearchDirections } = await import("../frontend/assets/js/research-directions.js?v=20261212e");
-const { createResearchMemberships } = await import("../frontend/assets/js/research-memberships.js?v=20261212e");
+const { listResearchDirections, updateResearchDirection } = await import("../frontend/assets/js/research-directions-api.js?v=20261212g");
+const { createResearchDirections } = await import("../frontend/assets/js/research-directions.js?v=20261212g");
+const { createResearchMemberships } = await import("../frontend/assets/js/research-memberships.js?v=20261212g");
 
 const ownerId = "00000000-0000-4000-8000-000000000001";
 const otherOwnerId = "00000000-0000-4000-8000-000000000002";
@@ -61,17 +61,21 @@ beforeEach(() => {
 
 function mountDirections(language = () => "en", { onChange, onSelect = () => {} } = {}) {
   const nodes = new Map();
+  const document = { createElement: createNode, createElementNS: (_, name) => createNode(name) };
+  function createNode() {
+    const listeners = new Map();
+    return {
+      ownerDocument: document, value: "", attributes: new Map(), options: [],
+      addEventListener: (event, callback) => listeners.set(event, callback),
+      emit: event => listeners.get(event)({ preventDefault() {} }),
+      focus() {},
+      setAttribute(name, value) { this.attributes.set(name, value); },
+      append(...children) { this.options.push(...children); },
+      replaceChildren(...options) { this.options = options; },
+    };
+  }
   const get = id => {
-    if (!nodes.has(id)) {
-      const listeners = new Map();
-      nodes.set(id, {
-        value: "",
-        addEventListener: (event, callback) => listeners.set(event, callback),
-        emit: event => listeners.get(event)({ preventDefault() {} }),
-        focus() {},
-        replaceChildren(...options) { this.options = options; },
-      });
-    }
+    if (!nodes.has(id)) nodes.set(id, createNode());
     return nodes.get(id);
   };
   const form = get("form");
@@ -107,7 +111,8 @@ test("shared direction selection follows sidebar availability and reports commit
   const ready = ui.getSnapshot();
   assert.deepEqual(ready, snapshots.at(-1));
   assert.deepEqual(ready.directions[0], {
-    id: opened.id, name: opened.name, keywords: opened.keywords, updated_at: opened.updated_at, semantic_enabled: false,
+    id: opened.id, name: opened.name, keywords: opened.keywords, updated_at: opened.updated_at,
+    semantic_enabled: false, logo: "compass",
   });
   ready.directions[0].keywords[0] = "local mutation";
   assert.equal(ui.getSnapshot().directions[0].keywords[0], "original");
@@ -169,7 +174,7 @@ test("only existing keyword directions require words and new directions start wi
   get("name").value = "Medical imaging";
   get("form").emit("submit");
   await setImmediate();
-  assert.deepEqual(requestBody, { name: "Medical imaging", keywords: [], semantic_enabled: true });
+  assert.deepEqual(requestBody, { name: "Medical imaging", keywords: [], semantic_enabled: true, logo: "compass" });
   assert.equal(ui.getSnapshot().directions.find(row => row.id === "semantic-direction").semantic_enabled, true);
   assert.equal(ui.keywordFor({ title: "Medical imaging" }), null);
 
@@ -178,6 +183,42 @@ test("only existing keyword directions require words and new directions start wi
   assert.equal(get("retry").hidden, true);
   ui.reportResults({ status: "error", count: null, semantic: true });
   assert.equal(get("retry").hidden, false);
+});
+
+test("picking a card icon saves it without changing paper membership or resubmitting an unchanged icon", async () => {
+  const bodies = [];
+  let row = { ...opened, semantic_enabled: true, logo: "compass" };
+  mockFetch((_, options) => {
+    if (options.method === "PATCH") {
+      const body = JSON.parse(options.body);
+      bodies.push(body);
+      row = { ...row, ...body };
+    }
+    return Response.json([row]);
+  });
+  let reloads = 0;
+  const { ui, get, selectDirection } = mountDirections(undefined, { onSelect: () => reloads++ });
+  await setImmediate();
+  selectDirection(opened.id);
+  get("edit").emit("click");
+  const choices = get("logo-picker").options;
+  assert.equal(choices.length, 16);
+  const heartbeat = choices.find(button => button.attributes.get("aria-label") === "Heartbeat");
+  assert.equal(heartbeat.attributes.get("aria-pressed"), "false");
+  heartbeat.emit("click");
+  assert.equal(heartbeat.attributes.get("aria-pressed"), "true");
+  get("form").emit("submit");
+  await setImmediate();
+  assert.equal(bodies[0].logo, "heart-pulse");
+  assert.equal(ui.getSnapshot().directions[0].logo, "heart-pulse");
+  assert.equal(ui.getSnapshot().directions[0].updated_at, opened.updated_at);
+  assert.equal(reloads, 1);
+
+  get("edit").emit("click");
+  assert.equal(heartbeat.attributes.get("aria-pressed"), "true");
+  get("form").emit("submit");
+  await setImmediate();
+  assert.equal(Object.hasOwn(bodies[1], "logo"), false);
 });
 
 const semantic = { ...opened, semantic_enabled: true };

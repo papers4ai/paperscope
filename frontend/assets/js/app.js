@@ -2,11 +2,11 @@ import { getPaper,
          signInWithEmail, signUpWithEmail, signInWithGitHub, signOut,
          onAuthStateChange, handleOAuthCallback, getStoredSession } from "./supabase.js?v=20261212b";
 import { S2_PAPER_API } from "./config.js?v=20261212b";
-import { createDirectionMatcher, createResearchDirections } from "./research-directions.js?v=20261212f";
-import { beijingDateKey, createPersonalDashboard, paperPublicationDay, summarizePaperScope } from "./personal-dashboard.js?v=20261212f";
+import { createDirectionMatcher, createResearchDirections } from "./research-directions.js?v=20261212g";
+import { beijingDateKey, createPersonalDashboard, paperPublicationDay, summarizePaperScope } from "./personal-dashboard.js?v=20261212i";
 import { createPaperCollection, createPaperShardFetcher } from "./paper-loading.js?v=20261212b";
-import { createResearchTrends } from "./research-trends.js?v=20261212e";
-import { createResearchMemberships } from "./research-memberships.js?v=20261212f";
+import { createResearchTrends } from "./research-trends.js?v=20261212g";
+import { createResearchMemberships } from "./research-memberships.js?v=20261212g";
 
 const state = {
   mode: "feed",
@@ -1059,6 +1059,7 @@ let directionSnapshot = { directions: [], selectedId: null };
 let directionSignature = "";
 let topicCountWork;
 let topicCounts = {};
+let topicYears = {};
 let defaultArxivTotal = null;
 let dailyCards = {};
 let dailyCardWork;
@@ -1077,6 +1078,7 @@ function publishDashboard() {
   const day = beijingDateKey();
   const today = dailyCards.day === day ? dailyCards : {};
   const counts = { ...topicCounts };
+  const yearsByTopic = { ...topicYears };
   const todayCounts = { ...today.counts };
   const membershipStatuses = {};
   for (const { id, semantic_enabled: semantic } of directionSnapshot.directions) {
@@ -1086,6 +1088,7 @@ function publishDashboard() {
       ? "backfilling" : membership?.status;
     counts[id] = membership?.data?.total;
     const data = membership?.data;
+    if (data) yearsByTopic[id] = data.years;
     if (today.total === 0) todayCounts[id] = 0;
     else if (data?.today_date === day && (today.total == null || today.total === data.today_total)) {
       todayCounts[id] = data.today_count;
@@ -1093,7 +1096,7 @@ function publishDashboard() {
   }
   personalDashboard.update({
     ...dashboardScope, scopeLabel, allTotal: defaultArxivTotal, counts, membershipStatuses,
-    allToday: today.total ?? null, todayCounts, coverage: selectedSemanticMembership()?.data,
+    allToday: today.total ?? null, todayCounts, coverage: selectedSemanticMembership()?.data, yearsByTopic,
   });
 }
 
@@ -1108,6 +1111,7 @@ function setDashboardDirections(snapshot) {
     directionSignature = signature;
     topicCountWork = null;
     topicCounts = {};
+    topicYears = {};
     dailyCardWork = null;
     dailyCards = { ...dailyCards, counts: {} };
   }
@@ -1196,7 +1200,7 @@ function updateTopicCounts() {
   if (topicCountWork?.rows === rows && topicCountWork.signature === directionSignature) return;
   const work = { rows, signature: directionSignature };
   topicCountWork = work;
-  const prepared = directions.map(({ id, keywords }) => ({ id, matches: createDirectionMatcher(keywords), count: 0 }));
+  const prepared = directions.map(({ id, keywords }) => ({ id, matches: createDirectionMatcher(keywords), papers: [] }));
   let offset = 0;
 
   function scan() {
@@ -1204,12 +1208,14 @@ function updateTopicCounts() {
     const end = Math.min(offset + 800, rows.length);
     for (; offset < end; offset++) {
       const paper = rows[offset];
-      for (const topic of prepared) if (topic.matches(paper)) topic.count++;
+      for (const topic of prepared) if (topic.matches(paper)) topic.papers.push(paper);
     }
     if (offset < rows.length) {
       setTimeout(scan, 0);
     } else {
-      topicCounts = Object.fromEntries(prepared.map(({ id, count }) => [id, count]));
+      const scopes = prepared.map(({ id, papers }) => [id, summarizePaperScope(papers)]);
+      topicCounts = Object.fromEntries(scopes.map(([id, { total }]) => [id, total]));
+      topicYears = Object.fromEntries(scopes.map(([id, { years }]) => [id, years]));
       publishDashboard();
     }
   }
@@ -2023,6 +2029,8 @@ const personalDashboard = createPersonalDashboard({
   cards: $("#personal-topic-cards"),
   metrics: $("#personal-metric-cards"),
   chart: $("#personal-publication-chart"),
+  chartLegend: $("#personal-publication-legend"),
+  chartNote: $("#personal-publication-note"),
   scopeTitle: $("#personal-scope-title"),
   scopeStatus: $("#personal-scope-status"),
   language: () => currentLang,

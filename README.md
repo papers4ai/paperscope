@@ -431,7 +431,7 @@ SUPABASE_ANON_KEY=your_anon_key
 
 速览和趋势页的论文总数、近 7 天、近 30 天及各年发表量跟随当前选择和筛选条件更新。历史数据分批加载，界面会标明仍在加载或部分数据不可用。精选页保留按期刊、会议筛选，私人方向可与这些筛选条件叠加。后台分类用于数据采集和分片。
 
-个人方向卡片显示保存的关键词标签。「今日 +N」按北京时间统计当天发表且已收录的论文。
+个人方向卡片显示选择的图标和保存的关键词标签。「今日 +N」按北京时间统计当天发表且已收录的论文。新增或编辑方向时可在 16 个图标中选择，也可只更换图标并保留现有归类与报告。
 
 新方向默认启用 AI 归类，既有方向可在编辑时启用。归类会将方向名称、关键词提示和公开的标题及摘要发给已配置的模型服务。关键词无需出现在论文中。归类优先处理今天及此前 7 天，边处理边保存，页面会自动读取进展。之后先补齐趋势所需的两个 30 天周期，再继续归类更早的论文。速览、统计和趋势使用同一归类结果。精选页在选中 AI 方向时显示有对应 arXiv 归类结果的论文。
 
@@ -442,6 +442,8 @@ SUPABASE_ANON_KEY=your_anon_key
 开通 AI 趋势分析还需在发布前执行 [迁移 005](backend/db/migrations/005_add_research_trend_analyses.sql)。趋势任务代码发布到 `main` 时，`Update Research Trend Analyses` 会立即安排近期归类。工作流每半小时安排一次分类和补跑，每天北京时间 20:25 安排更新趋势报告，也可在 GitHub Actions 手动运行。任务沿用 `SUPABASE_URL`、`SUPABASE_SERVICE_KEY` 和现有 LLM Secrets。
 
 启用语义归类前，在同一数据库执行 [迁移 006](backend/db/migrations/006_add_research_direction_memberships.sql)。归类结果仅该方向的所有者可见，已处理的论文会随任务记录，后续继续处理新增或尚未审阅的论文。
+
+发布卡片图标功能前，执行 [迁移 007](backend/db/migrations/007_add_research_direction_logos.sql)。
 
 本地预览在 `localhost` 或 `127.0.0.1` 使用 `frontend/data/config.local.json` 中的测试库设置。填入独立 Supabase 项目的地址和公开 anon key，并应用迁移 004。该文件已纳入 Git 忽略规则。
 

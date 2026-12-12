@@ -1,5 +1,5 @@
 import { SUPABASE_URL } from "./config.js?v=20261212b";
-import { requestSupabaseRows } from "./research-directions-api.js?v=20261212e";
+import { requestSupabaseRows } from "./research-directions-api.js?v=20261212g";
 
 const COPY = {
   en: {
