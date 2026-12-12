@@ -26,7 +26,9 @@ from cleaning.llm_runtime import (
     request_json,
 )
 from scripts.build_paper_indexes import canonical_id
-from scripts.classify_research_directions import model_key, request_classification, update_memberships
+from scripts.classify_research_directions import (
+    CONCURRENCY, model_key, request_classification, update_memberships, uses_zhipu_endpoint,
+)
 
 DATA_DIR = Path(__file__).resolve().parents[1] / "frontend" / "data"
 BEIJING = ZoneInfo("Asia/Shanghai")
@@ -372,6 +374,20 @@ def provider_config() -> tuple[str, str, list[str]]:
     return model, base_url, keys
 
 
+def log_memberships(stats: Counter) -> None:
+    fields = ("scopes", "requests", "classified", "reused", "pending", "complete_priority_windows",
+              "complete_windows", "checkpoints", "published", "unchanged", "superseded", "failed_batches",
+              "provider_stopped", "store_failures")
+    categories = sorted(field for field in stats if field.startswith("provider_") and field not in fields)
+    message = " ".join(f"{field}={stats[field]}" for field in (*fields, *categories))
+    print(f"[research memberships] {message}", flush=True)
+    if os.environ.get("GITHUB_ACTIONS") == "true" and (stats["failed_batches"] or stats["store_failures"]):
+        print(f"::warning title=Research classification counts::{message}", flush=True)
+    if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with Path(summary).open("a", encoding="utf-8") as report:
+            report.write(f"### Research classification\n\n`{message}`\n\n")
+
+
 async def main(*, classification_only: bool = False, priority_only: bool = False) -> int:
     from backend.db import get_client
 
@@ -413,19 +429,16 @@ async def main(*, classification_only: bool = False, priority_only: bool = False
 
         semantic_directions = store.directions(semantic=True)
         if classification_only and not semantic_directions:
-            print("[research memberships] scopes=0", flush=True)
+            log_memberships(Counter())
             return 0
         papers = load_public_feed(DATA_DIR, None if semantic_directions else window)
         memberships, membership_stats = await update_memberships(
             store, semantic_directions, papers, window, now, model_key(base_url, model), classify,
             store_error=TrendRunError, time_budget=15 * 60 if classification_only else 24 * 60,
+            concurrency=min(CONCURRENCY, max(1, len(keys))) if uses_zhipu_endpoint(base_url) else CONCURRENCY,
             priority_only=priority_only,
         )
-        fields = ("scopes", "requests", "classified", "reused", "pending", "complete_priority_windows",
-                  "complete_windows", "checkpoints", "published", "unchanged", "superseded", "failed_batches",
-                  "provider_stopped", "store_failures")
-        print("[research memberships] " + " ".join(f"{field}={membership_stats[field]}" for field in fields),
-              flush=True)
+        log_memberships(membership_stats)
         membership_failed = bool(membership_stats["failed_batches"] or membership_stats["store_failures"])
         if classification_only:
             return int(membership_failed)
@@ -457,6 +470,8 @@ if __name__ == "__main__":
                                      priority_only=args.priority_only))
     except TrendRunError as error:
         print(f"[research trends] failed: {error}", flush=True)
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            print(f"::error title=Research trend worker::{error}", flush=True)
         exit_code = 1
     except Exception:
         print("[research trends] failed: unexpected worker error", flush=True)

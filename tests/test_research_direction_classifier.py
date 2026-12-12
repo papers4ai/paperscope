@@ -121,9 +121,23 @@ class DirectionClassifierTest(unittest.IsolatedAsyncioTestCase):
             await classifier.request_classification(client, "test-model", "private prompt")
         complete.assert_awaited_once()
         failure.status_code = 401
-        with self.assertRaisesRegex(LLMRunError, "^direction classification model or authentication error$"):
+        with self.assertRaisesRegex(LLMRunError, "^direction classification HTTP 401$"):
             await classifier.request_classification(client, "test-model", "private prompt")
         self.assertEqual(complete.await_count, 2)
+
+    async def test_official_glm_flash_requests_skip_reasoning_for_batch_classification(self):
+        completion = SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(
+            content='[{"index":1,"match":true}]',
+        ))])
+        complete = AsyncMock(return_value=completion)
+        client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=complete)),
+                                 base_url="https://open.bigmodel.cn/api/paas/v4/")
+        self.assertEqual(await classifier.request_classification(client, "glm-4.7-flash", "example"),
+                         [{"index": 1, "match": True}])
+        self.assertEqual(complete.call_args.kwargs["extra_body"], {"thinking": {"type": "disabled"}})
+        client.base_url = "https://custom.example/api"
+        await classifier.request_classification(client, "glm-4.7-flash", "example")
+        self.assertNotIn("extra_body", complete.call_args.kwargs)
 
     async def test_priority_cache_reuse_coverage_and_stable_window_revision(self):
         older = make_paper("2608.00001", "Old paper", "2026-08-12")

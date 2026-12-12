@@ -10,6 +10,7 @@ from collections import Counter, deque
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from itertools import islice
+from urllib.parse import urlsplit
 
 from cleaning.llm_runtime import BatchResponseError, LLMRunError
 
@@ -74,24 +75,40 @@ def validate_decisions(response: list, size: int) -> dict[int, bool]:
     return decisions
 
 
+def uses_zhipu_endpoint(base_url: str) -> bool:
+    return urlsplit(base_url).hostname in {"open.bigmodel.cn", "api.z.ai"}
+
+
+class ClassificationRequestError(BatchResponseError):
+    def __init__(self, category: str):
+        super().__init__("direction classification model request failed")
+        self.category = category
+
+
 async def request_classification(client, model: str, prompt: str) -> list:
     """Make exactly one provider request. Failed batches are retried in a later run."""
+    options = {}
+    if model.lower() == "glm-4.7-flash" and uses_zhipu_endpoint(str(getattr(client, "base_url", ""))):
+        options["extra_body"] = {"thinking": {"type": "disabled"}}
     try:
         response = await client.chat.completions.create(
-            model=model, max_tokens=2800, temperature=0.0,
+            model=model, max_tokens=2800, temperature=0.2,
             messages=[{"role": "user", "content": prompt}],
+            **options,
         )
     except Exception as error:
-        if getattr(error, "status_code", None) in (401, 403, 404):
-            raise LLMRunError("direction classification model or authentication error") from None
-        raise BatchResponseError("direction classification model request failed") from None
+        status = getattr(error, "status_code", None)
+        if status in (401, 403, 404):
+            raise LLMRunError(f"direction classification HTTP {status}") from None
+        category = f"http_{status}" if type(status) is int and 400 <= status <= 599 else "connection"
+        raise ClassificationRequestError(category) from None
     try:
         text = (response.choices[0].message.content or "").strip()
         if text.startswith("```"):
             text = text.split("```", 2)[1].removeprefix("json").strip()
         return json.loads(text)
     except (AttributeError, IndexError, TypeError, ValueError):
-        raise BatchResponseError("invalid direction classification JSON") from None
+        raise ClassificationRequestError("invalid_json") from None
 
 
 @dataclass
@@ -205,11 +222,13 @@ async def update_memberships(store, directions: list[dict], papers: list, window
                              key: str, classify, *, store_error: type[Exception],
                              max_requests: int = MAX_REQUESTS,
                              time_budget: float = TIME_BUDGET_SECONDS,
+                             concurrency: int | None = None,
                              priority_only: bool = False) -> tuple[dict, Counter]:
     """Return memberships confirmed by Supabase and counters without private identifiers."""
     stats = Counter(scopes=len(directions))
     if not directions:
         return {}, stats
+    concurrency = concurrency or CONCURRENCY
     loop = asyncio.get_running_loop()
     deadline = loop.time() + time_budget
     next_checkpoint = loop.time() + CHECKPOINT_SECONDS
@@ -247,8 +266,16 @@ async def update_memberships(store, directions: list[dict], papers: list, window
             reply = await asyncio.wait_for(classify(build_prompt(work.direction, batch)), timeout)
             return validate_decisions(reply, len(batch))
         except LLMRunError:
+            stats["provider_fatal"] += 1
             return None
-        except (BatchResponseError, TimeoutError):
+        except ClassificationRequestError as error:
+            stats[f"provider_{error.category}"] += 1
+            return {}
+        except TimeoutError:
+            stats["provider_timeout"] += 1
+            return {}
+        except BatchResponseError:
+            stats["provider_invalid_decisions"] += 1
             return {}
 
     generation = now.astimezone(timezone.utc)
@@ -303,7 +330,7 @@ async def update_memberships(store, directions: list[dict], papers: list, window
     for stage, stage_papers in enumerate(stages):
         batches = _direction_batches(works, stage_papers)
         while stats["requests"] < max_requests and (remaining := deadline - loop.time()) > 0:
-            wave = list(islice(batches, min(CONCURRENCY, max_requests - stats["requests"])))
+            wave = list(islice(batches, min(concurrency, max_requests - stats["requests"])))
             if not wave:
                 break
             stats["requests"] += len(wave)
@@ -335,7 +362,7 @@ async def update_memberships(store, directions: list[dict], papers: list, window
                         publish_snapshot(work)
                 completed_batches = 0
                 next_checkpoint = loop.time() + CHECKPOINT_SECONDS
-            if stopped or failed_streak >= 3 * CONCURRENCY:
+            if stopped or failed_streak >= 3 * concurrency:
                 stats["provider_stopped"] += 1
                 stopped = True
                 break
