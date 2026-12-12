@@ -10,6 +10,7 @@ from collections import Counter, deque
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from itertools import islice
+from math import isfinite
 from urllib.parse import urlsplit
 
 from cleaning.llm_runtime import BatchResponseError, LLMRunError
@@ -20,6 +21,8 @@ CONCURRENCY = 3
 MAX_REQUESTS = 180
 TIME_BUDGET_SECONDS = 24 * 60
 REQUEST_TIMEOUT_SECONDS = 65
+RATE_LIMIT_RETRIES = 2
+RATE_LIMIT_DELAY_SECONDS = 25
 PRIORITY_DAYS_BEFORE_TODAY = 7
 CHECKPOINT_BATCHES = 12
 CHECKPOINT_SECONDS = 90
@@ -80,13 +83,14 @@ def uses_zhipu_endpoint(base_url: str) -> bool:
 
 
 class ClassificationRequestError(BatchResponseError):
-    def __init__(self, category: str):
+    def __init__(self, category: str, retry_after: float = 0):
         super().__init__("direction classification model request failed")
         self.category = category
+        self.retry_after = retry_after
 
 
 async def request_classification(client, model: str, prompt: str) -> list:
-    """Make exactly one provider request. Failed batches are retried in a later run."""
+    """Make exactly one provider request. The scheduler decides when to retry."""
     options = {}
     if model.lower() == "glm-4.7-flash" and uses_zhipu_endpoint(str(getattr(client, "base_url", ""))):
         options["extra_body"] = {"thinking": {"type": "disabled"}}
@@ -101,7 +105,16 @@ async def request_classification(client, model: str, prompt: str) -> list:
         if status in (401, 403, 404):
             raise LLMRunError(f"direction classification HTTP {status}") from None
         category = f"http_{status}" if type(status) is int and 400 <= status <= 599 else "connection"
-        raise ClassificationRequestError(category) from None
+        retry_after = 0
+        if status == 429:
+            headers = getattr(getattr(error, "response", None), "headers", {})
+            try:
+                delay = float(headers.get("Retry-After", 0))
+            except (TypeError, ValueError):
+                delay = 0
+            if isfinite(delay) and delay > 0:
+                retry_after = delay
+        raise ClassificationRequestError(category, retry_after) from None
     try:
         text = (response.choices[0].message.content or "").strip()
         if text.startswith("```"):
@@ -261,22 +274,33 @@ async def update_memberships(store, directions: list[dict], papers: list, window
         offset = int(now.timestamp()) // (30 * 60) % len(works)
         works = works[offset:] + works[:offset]
 
-    async def request(work, batch, timeout):
-        try:
-            reply = await asyncio.wait_for(classify(build_prompt(work.direction, batch)), timeout)
-            return validate_decisions(reply, len(batch))
-        except LLMRunError:
-            stats["provider_fatal"] += 1
-            return None
-        except ClassificationRequestError as error:
-            stats[f"provider_{error.category}"] += 1
-            return {}
-        except TimeoutError:
-            stats["provider_timeout"] += 1
-            return {}
-        except BatchResponseError:
-            stats["provider_invalid_decisions"] += 1
-            return {}
+    async def request(work, batch):
+        prompt = build_prompt(work.direction, batch)
+        for attempt in range(RATE_LIMIT_RETRIES + 1):
+            remaining = deadline - loop.time()
+            if remaining <= 0 or stats["requests"] >= max_requests:
+                return {}
+            stats["requests"] += 1
+            try:
+                reply = await asyncio.wait_for(classify(prompt), min(remaining, REQUEST_TIMEOUT_SECONDS))
+                return validate_decisions(reply, len(batch))
+            except LLMRunError:
+                stats["provider_fatal"] += 1
+                return None
+            except ClassificationRequestError as error:
+                stats[f"provider_{error.category}"] += 1
+                if error.category != "http_429" or attempt == RATE_LIMIT_RETRIES:
+                    return {}
+                delay = max(error.retry_after, RATE_LIMIT_DELAY_SECONDS * 2 ** attempt)
+                if loop.time() + delay >= deadline or stats["requests"] >= max_requests:
+                    return {}
+                await asyncio.sleep(delay)
+            except TimeoutError:
+                stats["provider_timeout"] += 1
+                return {}
+            except BatchResponseError:
+                stats["provider_invalid_decisions"] += 1
+                return {}
 
     generation = now.astimezone(timezone.utc)
 
@@ -329,14 +353,11 @@ async def update_memberships(store, directions: list[dict], papers: list, window
     stages = (priority,) if priority_only else (priority, recent, history)
     for stage, stage_papers in enumerate(stages):
         batches = _direction_batches(works, stage_papers)
-        while stats["requests"] < max_requests and (remaining := deadline - loop.time()) > 0:
+        while stats["requests"] < max_requests and deadline > loop.time():
             wave = list(islice(batches, min(concurrency, max_requests - stats["requests"])))
             if not wave:
                 break
-            stats["requests"] += len(wave)
-            results = await asyncio.gather(*(
-                request(work, batch, min(remaining, REQUEST_TIMEOUT_SECONDS)) for work, batch in wave
-            ))
+            results = await asyncio.gather(*(request(work, batch) for work, batch in wave))
             for (work, batch), result in zip(wave, results):
                 if not result:
                     stats["failed_batches"] += 1

@@ -139,6 +139,19 @@ class DirectionClassifierTest(unittest.IsolatedAsyncioTestCase):
         await classifier.request_classification(client, "glm-4.7-flash", "example")
         self.assertNotIn("extra_body", complete.call_args.kwargs)
 
+    async def test_rate_limit_retries_same_batch_without_losing_progress(self):
+        paper = make_paper("2612.00001", "Recent match", "2026-12-12")
+        classify = AsyncMock(side_effect=[classifier.ClassificationRequestError("http_429", 40),
+                                          [{"index": 1, "match": True}]])
+        with patch.object(classifier.asyncio, "sleep", new_callable=AsyncMock) as sleep:
+            saved, stats = await memberships(Store(), [paper], classify, max_requests=2)
+        sleep.assert_awaited_once_with(40)
+        self.assertEqual(classify.await_args_list[0], classify.await_args_list[1])
+        self.assertEqual(stats["requests"], 2)
+        self.assertEqual(stats["provider_http_429"], 1)
+        self.assertEqual(stats["failed_batches"], 0)
+        self.assertTrue(saved[DIRECTION["id"]]["priority_complete"])
+
     async def test_priority_cache_reuse_coverage_and_stable_window_revision(self):
         older = make_paper("2608.00001", "Old paper", "2026-08-12")
         previous = make_paper("2610.00001", "Previous paper", "2026-10-15")
