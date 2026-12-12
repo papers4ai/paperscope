@@ -21,7 +21,7 @@ CONCURRENCY = 3
 MAX_REQUESTS = 180
 TIME_BUDGET_SECONDS = 24 * 60
 REQUEST_TIMEOUT_SECONDS = 65
-RATE_LIMIT_RETRIES = 2
+TRANSIENT_RETRIES = 2
 RATE_LIMIT_DELAY_SECONDS = 25
 PRIORITY_DAYS_BEFORE_TODAY = 7
 CHECKPOINT_BATCHES = 12
@@ -236,6 +236,7 @@ async def update_memberships(store, directions: list[dict], papers: list, window
                              max_requests: int = MAX_REQUESTS,
                              time_budget: float = TIME_BUDGET_SECONDS,
                              concurrency: int | None = None,
+                             request_interval: float = 0,
                              priority_only: bool = False) -> tuple[dict, Counter]:
     """Return memberships confirmed by Supabase and counters without private identifiers."""
     stats = Counter(scopes=len(directions))
@@ -274,9 +275,20 @@ async def update_memberships(store, directions: list[dict], papers: list, window
         offset = int(now.timestamp()) // (30 * 60) % len(works)
         works = works[offset:] + works[:offset]
 
+    next_request_at = loop.time()
+
     async def request(work, batch):
+        nonlocal next_request_at
         prompt = build_prompt(work.direction, batch)
-        for attempt in range(RATE_LIMIT_RETRIES + 1):
+        for attempt in range(TRANSIENT_RETRIES + 1):
+            if request_interval:
+                current = loop.time()
+                scheduled = max(current, next_request_at)
+                if scheduled >= deadline:
+                    return {}
+                next_request_at = scheduled + request_interval
+                if scheduled > current:
+                    await asyncio.sleep(scheduled - current)
             remaining = deadline - loop.time()
             if remaining <= 0 or stats["requests"] >= max_requests:
                 return {}
@@ -289,9 +301,11 @@ async def update_memberships(store, directions: list[dict], papers: list, window
                 return None
             except ClassificationRequestError as error:
                 stats[f"provider_{error.category}"] += 1
-                if error.category != "http_429" or attempt == RATE_LIMIT_RETRIES:
+                rate_limited = error.category == "http_429"
+                if attempt == TRANSIENT_RETRIES or not (rate_limited or error.category.startswith("http_5")):
                     return {}
-                delay = max(error.retry_after, RATE_LIMIT_DELAY_SECONDS * 2 ** attempt)
+                base_delay = RATE_LIMIT_DELAY_SECONDS if rate_limited else 10
+                delay = max(error.retry_after, base_delay * 2 ** attempt)
                 if loop.time() + delay >= deadline or stats["requests"] >= max_requests:
                     return {}
                 await asyncio.sleep(delay)

@@ -432,10 +432,12 @@ async def main(*, classification_only: bool = False, priority_only: bool = False
             log_memberships(Counter())
             return 0
         papers = load_public_feed(DATA_DIR, None if semantic_directions else window)
+        official_zhipu = uses_zhipu_endpoint(base_url)
         memberships, membership_stats = await update_memberships(
             store, semantic_directions, papers, window, now, model_key(base_url, model), classify,
             store_error=TrendRunError, time_budget=15 * 60 if classification_only else 24 * 60,
-            concurrency=min(CONCURRENCY, max(1, len(keys))) if uses_zhipu_endpoint(base_url) else CONCURRENCY,
+            concurrency=min(CONCURRENCY, max(1, len(keys))) if official_zhipu else CONCURRENCY,
+            request_interval=60 if official_zhipu and model.lower() == "glm-4.7-flash" else 0,
             priority_only=priority_only,
         )
         log_memberships(membership_stats)

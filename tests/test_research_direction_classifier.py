@@ -152,6 +152,21 @@ class DirectionClassifierTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(stats["failed_batches"], 0)
         self.assertTrue(saved[DIRECTION["id"]]["priority_complete"])
 
+    async def test_provider_pacing_separates_requests_and_recovers_from_a_server_error(self):
+        papers = [make_paper(f"2612.0000{i}", f"Recent match {i}", "2026-12-12") for i in (1, 2)]
+        success = [{"index": 1, "match": True}]
+        classify = AsyncMock(side_effect=[classifier.ClassificationRequestError("http_500"), success, success])
+        with patch.object(classifier, "BATCH_SIZE", 1), patch.object(classifier.asyncio, "sleep", new_callable=AsyncMock) as sleep:
+            saved, stats = await memberships(Store(), papers, classify, max_requests=3,
+                                             concurrency=1, request_interval=15)
+        delays = [call.args[0] for call in sleep.await_args_list]
+        self.assertEqual(delays[0], 10)
+        self.assertTrue(any(delay > 14 for delay in delays[1:]))
+        self.assertEqual(stats["classified"], 2)
+        self.assertEqual(stats["provider_http_500"], 1)
+        self.assertEqual(stats["failed_batches"], 0)
+        self.assertTrue(saved[DIRECTION["id"]]["priority_complete"])
+
     async def test_priority_cache_reuse_coverage_and_stable_window_revision(self):
         older = make_paper("2608.00001", "Old paper", "2026-08-12")
         previous = make_paper("2610.00001", "Previous paper", "2026-10-15")
