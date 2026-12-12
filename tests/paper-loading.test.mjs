@@ -46,7 +46,7 @@ test("partial collections retry only failed shards", async () => {
   assert.deepEqual(requests, ["recent", "older", "older"]);
 });
 
-function openPersonalFeed({ preview, archiveRows, publishedStats, dailyFeed, membership }) {
+function openPersonalFeed({ preview, recentPreview, archiveRows, publishedStats, dailyFeed, membership }) {
   const app = readFileSync(new URL("../frontend/assets/js/app.js", import.meta.url), "utf8");
   const loader = app.slice(app.indexOf("let paperViewGeneration = 0;"), app.indexOf("// ========== CCF Deadlines"));
   const elements = new Map();
@@ -77,7 +77,8 @@ function openPersonalFeed({ preview, archiveRows, publishedStats, dailyFeed, mem
     personalTrends: { setDirections() {}, setVisible() {} },
     researchMemberships: { setDirections() {}, get: id => id === "robotics" ? membership ?? null : null },
     createDirectionMatcher: keywords => row => keywords.some(keyword => row.title?.includes(keyword)),
-    paperPreviewCache: new Map([["feed", preview]]), loadPaperPreview: async () => preview,
+    paperPreviewCache: new Map([["feed", preview]]),
+    loadPaperPreview: async key => key === "feed:recent" ? recentPreview : preview,
     loadPaperIndex: async () => publishedStats && {
       feed_stats: publishedStats,
       feed_daily: dailyFeed && { file: "daily.json", start: "2026-12-11", end: "2026-12-13" },
@@ -140,6 +141,32 @@ test("semantic directions wait for classification and use its accepted papers an
   assert.equal(updates.at(-1).status, "classifying");
   assert.equal(updates.at(-1).counts.robotics, 1);
   assert.equal(updates.at(-1).todayCounts.robotics, 1);
+});
+
+test("confirmed recent matches appear before the archive is needed", async () => {
+  const accepted = { id: "accepted", title: "Mammography screening", published: "2026-12-12" };
+  const previous = { id: "older", title: "Early diagnosis", published: "2026-03-01" };
+  const membership = {
+    status: "partial",
+    data: { total: 1, priority_complete: true, years: [{ year: 2026, count: 1 }] },
+    matches: row => row.id === accepted.id || row.id === previous.id,
+  };
+  const { select, box, archive, results, updates } = openPersonalFeed({
+    preview: [], membership, recentPreview: [accepted], archiveRows: [accepted, previous],
+    publishedStats: { total: 2, years: [{ year: 2026, count: 2 }] },
+  });
+  await select("robotics");
+  assert.equal(archive.loads, 0);
+  assert.deepEqual(results.at(-1), ["accepted"]);
+  assert.equal(updates.at(-1).status, "backfilling");
+  assert.equal(updates.at(-1).membershipStatuses.robotics, "backfilling");
+
+  membership.data = { ...membership.data, total: 2, years: [{ year: 2026, count: 2 }] };
+  box.paperPage = 1;
+  await box.reload({ preservePage: true });
+  assert.equal(archive.loads, 1);
+  assert.deepEqual(results.at(-1), ["accepted", "older"]);
+  assert.equal(box.paperPage, 1);
 });
 
 test("today's topic badges use complete compact data without opening the archive", async () => {

@@ -8,6 +8,7 @@ on:
       - scripts/update_research_trends.py
       - scripts/classify_research_directions.py
   schedule:
+    - cron: "13,43 * * * *" # Refresh paper classifications twice per hour.
     - cron: "25 12 * * *" # 20:25 Beijing time
   workflow_dispatch:
 
@@ -32,12 +33,20 @@ jobs:
           python-version: "3.11"
           cache: pip
       - run: python -m pip install -r requirements.txt
-      - name: Publish public and private trend analyses
+      - name: Classify papers and publish scheduled trend analyses
         env:
+          CLASSIFICATION_ONLY: ${{ github.event_name == 'schedule' && github.event.schedule == '13,43 * * * *' }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           LLM_API_KEYS: ${{ secrets.LLM_API_KEYS }}
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
           LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
           LLM_MODEL: ${{ secrets.LLM_MODEL }}
-        run: python -m scripts.update_research_trends
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+            python -m scripts.update_research_trends --priority-only
+          elif [[ "$CLASSIFICATION_ONLY" == "true" ]]; then
+            python -m scripts.update_research_trends --classification-only
+          else
+            python -m scripts.update_research_trends
+          fi

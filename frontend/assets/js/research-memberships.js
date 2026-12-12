@@ -2,7 +2,9 @@ import { SUPABASE_URL } from "./config.js?v=20261212b";
 import { requestSupabaseRows } from "./research-directions-api.js?v=20261212e";
 
 const REVALIDATE_AFTER = 5 * 60_000;
+const REVALIDATE_PENDING_AFTER = 25_000;
 const PAGE_SIZE = 40;
+const MEMBERSHIP_FIELDS = "direction_id,direction_updated_at,generated_at";
 const DIRECTION_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const ARXIV_ID = /^(\d{4}\.\d{4,5}|[a-z-]+(?:\.[a-z-]+)?\/\d{7})(?:v\d+)?$/i;
 const ARXIV_URL = /^https?:\/\/(?:www\.)?arxiv\.org\/(?:abs|pdf)\//i;
@@ -42,9 +44,9 @@ function parsePayload(data) {
   };
 }
 
-async function listMemberships(ownerId, ids, signal) {
+async function listMemberships(ownerId, ids, signal, fields) {
   const url = new URL(`${SUPABASE_URL}/rest/v1/research_direction_memberships`);
-  url.searchParams.set("select", "direction_id,direction_updated_at,generated_at,payload");
+  url.searchParams.set("select", fields);
   const rows = [];
   for (let offset = 0; offset < ids.length; offset += PAGE_SIZE) {
     url.searchParams.set("direction_id", `in.(${ids.slice(offset, offset + PAGE_SIZE).join(",")})`);
@@ -65,33 +67,60 @@ export function createResearchMemberships({ onChange } = {}) {
 
   function revalidate({ force = false } = {}) {
     if (request) return request.promise;
-    if (!ownerId || !revisions.size || (!force && Date.now() - checkedAt < REVALIDATE_AFTER)) {
+    const allReady = [...entries.values()].every(entry => entry.status === "ready");
+    const maxAge = allReady ? REVALIDATE_AFTER : REVALIDATE_PENDING_AFTER;
+    if (!ownerId || !revisions.size || (!force && Date.now() - checkedAt < maxAge)) {
       return Promise.resolve();
     }
     const controller = new AbortController();
     const { signal } = controller;
     const pending = { controller };
+    const changed = new Set();
+    const store = (id, entry) => {
+      const previous = entries.get(id);
+      if (previous?.status === entry.status && previous.generatedAt === entry.generatedAt) return;
+      changed.add(id);
+      entries.set(id, entry);
+    };
     request = pending;
-    pending.promise = listMemberships(ownerId, [...revisions.keys()], signal).then(rows => {
+    const ids = [...revisions.keys()];
+    const expectedOwner = ownerId;
+    const current = () => request === pending && !signal.aborted;
+    const includePayload = `${MEMBERSHIP_FIELDS},payload`;
+    pending.promise = (async () => {
+      if (!checkedAt) return listMemberships(expectedOwner, ids, signal, includePayload);
+      const heads = await listMemberships(expectedOwner, ids, signal, MEMBERSHIP_FIELDS);
+      if (!current()) return [];
+      const missing = heads.filter(row => row?.direction_updated_at === revisions.get(row?.direction_id) &&
+        entries.get(row.direction_id)?.generatedAt !== row.generated_at).map(row => row.direction_id);
+      if (!missing.length) return heads;
+      const changedIds = new Set(missing);
+      const updated = await listMemberships(expectedOwner, missing, signal, includePayload);
+      return [...heads.filter(row => !changedIds.has(row.direction_id)), ...updated];
+    })().then(rows => {
       if (request !== pending || signal.aborted) return;
       const byId = new Map(rows.map(row => [row?.direction_id, row]));
       for (const [id, revision] of revisions) {
         const row = byId.get(id);
         if (!row || revision !== row.direction_updated_at) {
-          entries.set(id, empty("pending"));
+          store(id, empty("pending"));
           continue;
         }
+        if (row.generated_at === entries.get(id)?.generatedAt && entries.get(id)?.data) continue;
         const membership = parsePayload(row.payload);
-        entries.set(id, membership ? { ...membership, generatedAt: row.generated_at } : empty("error"));
+        store(id, membership ? { ...membership, generatedAt: row.generated_at } : empty("error"));
       }
-    }).catch(() => {
+    }).catch(error => {
       if (request !== pending || signal.aborted) return;
-      for (const id of revisions.keys()) entries.set(id, empty("error"));
+      for (const id of revisions.keys()) {
+        if (error?.code === "NETWORK_ERROR" && entries.get(id)?.data) continue;
+        store(id, empty("error"));
+      }
     }).finally(() => {
       if (request !== pending) return;
       checkedAt = Date.now();
       request = undefined;
-      return onChange?.();
+      if (changed.size) return onChange?.(changed);
     }).catch(() => {
       console.warn("Could not render AI research matches.");
     });

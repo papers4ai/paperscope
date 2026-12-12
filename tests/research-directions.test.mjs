@@ -211,7 +211,8 @@ test("membership requests use current user auth and honor coverage and canonical
   await membership.revalidate();
   assert.equal(requests, 1);
 
-  response = [{ ...matching, payload: { ...matching.payload, corpus_total: 10 } }];
+  response = [{ ...matching, generated_at: "2026-12-12T01:00:00.123456+00:00",
+    payload: { ...matching.payload, corpus_total: 10 } }];
   await membership.revalidate({ force: true });
   const partial = membership.get(semantic.id);
   assert.equal(partial.status, "partial");
@@ -228,6 +229,30 @@ test("membership requests use current user auth and honor coverage and canonical
   await membership.revalidate({ force: true });
   assert.equal(membership.get(semantic.id).status, "error");
   assert.deepEqual(notifications.map(row => row.status), ["pending", "partial", "ready", "error"]);
+});
+
+test("unchanged classification polls only fetch revision metadata and do not refresh the view", async () => {
+  const fields = [];
+  const changes = [];
+  let row = matching;
+  mockFetch(url => {
+    const select = url.searchParams.get("select");
+    fields.push(select);
+    if (select.includes("payload")) return Response.json([row]);
+    return Response.json([{
+      direction_id: row.direction_id, direction_updated_at: row.direction_updated_at, generated_at: row.generated_at,
+    }]);
+  });
+  const membership = createResearchMemberships({ onChange: ids => changes.push([...ids]) });
+  membership.setDirections({ ownerId, directions: [semantic] });
+  await membership.revalidate();
+  await membership.revalidate({ force: true });
+  assert.deepEqual(fields.map(select => select.includes("payload")), [true, false]);
+  assert.deepEqual(changes, [[semantic.id]]);
+  row = { ...matching, generated_at: "2026-12-13T01:00:00.000001+00:00" };
+  await membership.revalidate({ force: true });
+  assert.deepEqual(fields.map(select => select.includes("payload")), [true, false, false, true]);
+  assert.deepEqual(changes, [[semantic.id], [semantic.id]]);
 });
 
 test("membership changes discard responses for earlier revisions and accounts", async () => {

@@ -54,7 +54,8 @@ const readyDirections = {
 };
 
 function statValues(container) {
-  return container.children.map(child => child.children[0].textContent);
+  return container.children.map(child => child.classList.contains("personal-topic-card")
+    ? child.children[1].children[0].children[0].textContent : child.children[0].textContent);
 }
 
 test("counts a canonical arXiv paper once and measures valid publication dates", () => {
@@ -83,14 +84,16 @@ test("counts a canonical arXiv paper once and measures valid publication dates",
 test("the All control is always present and the private pill and card select the same id", () => {
   const { dashboard, navigation, cards, selected } = mount();
   assert.equal(cards.children.length, 1);
-  assert.equal(cards.children[0].children[1].textContent, "All arXiv");
+  assert.equal(cards.children[0].children[0].textContent, "All arXiv");
   assert.equal(cards.children[0].getAttribute("aria-pressed"), "true");
   dashboard.setDirections(readyDirections);
 
   const privatePill = navigation.children[1];
   const privateCard = cards.children[1];
   assert.equal(privatePill.textContent, privateName);
-  assert.equal(privateCard.children[1].textContent, privateName);
+  assert.equal(privateCard.children[0].textContent, privateName);
+  assert.equal(privateCard.getAttribute("aria-labelledby"), privateCard.children[0].id);
+  assert.match(privateCard.getAttribute("aria-describedby"), /-total.*-daily.*-keywords.*-status/);
   assert.equal(privatePill.classList.contains("personal-topic-tab"), true);
   assert.equal(privateCard.classList.contains("personal-topic-card"), true);
   assert.equal(privateCard.tagName, "button");
@@ -123,23 +126,55 @@ test("the daily badges distinguish known zero from unavailable counts and displa
     ...readyDirections, directions: [{ ...topic, keywords: [markupKeyword, "MRI"] }, otherTopic],
   });
   const [all, mine, other] = cards.children;
-  assert.equal(all.children[2].textContent, "Today —");
-  assert.equal(all.children[3].hidden, true);
-  assert.deepEqual(mine.children[3].children.map(tag => tag.textContent), [markupKeyword, "MRI"]);
+  const daily = card => card.children[1].children[1];
+  assert.equal(daily(all).textContent, "Today —");
+  assert.equal(all.children[2].hidden, true);
+  assert.deepEqual(mine.children[2].children.map(tag => tag.textContent), [markupKeyword, "MRI"]);
 
   dashboard.update({ status: "partial", allToday: 3400, todayCounts: { [topic.id]: 0 } });
-  assert.equal(all.children[2].textContent, "Today +3,400");
-  assert.equal(all.children[2].classList.contains("has-increase"), true);
-  assert.equal(mine.children[2].textContent, "Today +0");
-  assert.equal(mine.children[2].classList.contains("has-increase"), false);
-  assert.equal(other.children[2].textContent, "Today —");
+  assert.equal(daily(all).textContent, "Today +3,400");
+  assert.equal(daily(all).classList.contains("has-increase"), true);
+  assert.equal(daily(mine).textContent, "Today +0");
+  assert.equal(daily(mine).classList.contains("has-increase"), false);
+  assert.equal(daily(other).textContent, "Today —");
 
   changeLanguage("zh");
   dashboard.update({ status: "ready", todayCounts: { [topic.id]: 2 } });
-  assert.equal(mine.children[2].textContent, "今日 +2");
+  assert.equal(daily(mine).textContent, "今日 +2");
   dashboard.setDirections({ ...readyDirections, signedIn: false });
   assert.equal(cards.children.length, 1);
-  assert.equal(cards.children[0].children[2].textContent, "今日 +3,400");
+  assert.equal(daily(cards.children[0]).textContent, "今日 +3,400");
+});
+
+test("topic cards distinguish legacy history, AI matching, and semantic backfill", () => {
+  const { dashboard, cards, chart, scopeStatus, changeLanguage } = mount();
+  dashboard.setDirections({
+    ...readyDirections,
+    directions: [{ ...topic, semantic_enabled: true }, otherTopic],
+    selectedId: topic.id,
+  });
+  const [all, mine, other] = cards.children;
+  const status = card => card.children[3];
+  assert.equal(status(all).hidden, true);
+  assert.equal(status(mine).textContent, "Loading AI matches");
+  assert.equal(status(other).textContent, "Historical count pending");
+  for (const [code, message] of [
+    ["pending", "Waiting for AI matching"],
+    ["partial", "AI matching in progress"],
+    ["backfilling", "Backfilling history"],
+    ["error", "AI matches unavailable"],
+  ]) {
+    dashboard.update({ status: code, membershipStatuses: { [topic.id]: code }, counts: { [otherTopic.id]: 0 } });
+    assert.equal(status(mine).textContent, message);
+    assert.equal(status(mine).dataset.status, code);
+    assert.equal(status(other).hidden, true);
+  }
+
+  changeLanguage("zh");
+  dashboard.update({ status: "backfilling", membershipStatuses: { [topic.id]: "backfilling" } });
+  assert.match(scopeStatus.textContent, /正在补齐历史/);
+  assert.match(chart.textContent, /正在加载发表年份数据/);
+  assert.equal(status(mine).textContent, "正在补齐历史");
 });
 
 test("renders provisional scoped statistics and the year chart without reinstalling controls", () => {

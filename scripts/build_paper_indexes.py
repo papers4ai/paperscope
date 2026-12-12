@@ -10,6 +10,7 @@ import re
 from zoneinfo import ZoneInfo
 
 PREVIEW_LIMIT = 60
+RECENT_PREVIEW_DAYS = 9
 CURATED_DOMAINS = ("world_model", "physical_ai", "medical_ai")
 
 
@@ -94,9 +95,11 @@ def build_indexes(data_dir, output_dir=None):
     previews = defaultdict(list)
     feed_metadata = {}
     feed_daily = {}
+    feed_recent = {}
     today = datetime.now(ZoneInfo("Asia/Shanghai")).date()
     daily_start = (today - timedelta(days=1)).isoformat()
     daily_end = (today + timedelta(days=1)).isoformat()
+    recent_start = (today - timedelta(days=RECENT_PREVIEW_DAYS)).isoformat()
     for path in feed_paths:
         index["feed"][path.stem[-4:]] = path.name
         papers = read_shard(path)
@@ -111,7 +114,12 @@ def build_indexes(data_dir, output_dir=None):
                 if previous is None or priority > previous[0]:
                     feed_metadata[paper_id] = (priority, published, paper.get("year"))
                     day = published[:10]
-                    if daily_start <= day <= daily_end and publication_day(published):
+                    valid_day = publication_day(published)
+                    if recent_start <= day <= daily_end and valid_day:
+                        feed_recent[paper_id] = paper
+                    else:
+                        feed_recent.pop(paper_id, None)
+                    if daily_start <= day <= daily_end and valid_day:
                         abstract = paper.get("abstract") or paper.get("abstract_short") or paper.get("abstract_excerpt")
                         feed_daily[paper_id] = {
                             "published": day,
@@ -121,6 +129,8 @@ def build_indexes(data_dir, output_dir=None):
                     else:
                         feed_daily.pop(paper_id, None)
     index["feed_stats"] = paper_stats(feed_metadata)
+    if feed_paths:
+        previews["feed:recent"] = sorted(feed_recent.values(), key=publication_key, reverse=True)
     daily_path = output_dir / "papers_preview_feed_daily.json"
     write_json(daily_path, list(feed_daily.values()))
     index["feed_daily"] = {"file": daily_path.name, "start": daily_start, "end": daily_end}

@@ -9,6 +9,7 @@ import json
 from collections import Counter, deque
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
+from itertools import islice
 
 from cleaning.llm_runtime import BatchResponseError, LLMRunError
 
@@ -18,6 +19,9 @@ CONCURRENCY = 3
 MAX_REQUESTS = 180
 TIME_BUDGET_SECONDS = 24 * 60
 REQUEST_TIMEOUT_SECONDS = 65
+PRIORITY_DAYS_BEFORE_TODAY = 7
+CHECKPOINT_BATCHES = 12
+CHECKPOINT_SECONDS = 90
 TITLE_LIMIT = 400
 ABSTRACT_LIMIT = 1600
 
@@ -95,6 +99,10 @@ class DirectionWork:
     direction: dict
     existing: dict
     decisions: dict
+    dirty: bool = False
+    early_checkpoint_attempted: bool = False
+    published: bool = False
+    superseded: bool = False
 
 
 def _revision(value: str | None) -> datetime | None:
@@ -119,12 +127,17 @@ def membership_payload(papers: list, decisions: dict, today: date, window) -> di
     matched = []
     years = Counter()
     recent7 = recent30 = today_count = today_total = 0
+    priority_total = priority_classified = 0
     window_complete = today_complete = True
     window_members = []
     last7 = today - timedelta(days=6)
     last30 = today - timedelta(days=29)
+    priority_start = today - timedelta(days=PRIORITY_DAYS_BEFORE_TODAY)
     for paper in papers:
         day = paper.published
+        in_priority = day is not None and priority_start <= day <= today
+        if in_priority:
+            priority_total += 1
         if day == today:
             today_total += 1
         decision = decisions.get(paper.id)
@@ -134,6 +147,8 @@ def membership_payload(papers: list, decisions: dict, today: date, window) -> di
             if day is not None and window.previous_start <= day <= window.end:
                 window_complete = False
             continue
+        if in_priority:
+            priority_classified += 1
         if not decision.startswith("+"):
             continue
         matched.append(paper.id)
@@ -152,6 +167,10 @@ def membership_payload(papers: list, decisions: dict, today: date, window) -> di
         "total": len(matched),
         "classified": len(decisions),
         "corpus_total": len(papers),
+        "priority_start": priority_start.isoformat(),
+        "priority_complete": priority_classified == priority_total,
+        "priority_classified": priority_classified,
+        "priority_total": priority_total,
         "window_complete": window_complete,
         "window_end": window.end.isoformat(),
         "window_revision": hashlib.sha256(json.dumps(sorted(window_members)).encode()).hexdigest()
@@ -165,39 +184,48 @@ def membership_payload(papers: list, decisions: dict, today: date, window) -> di
     }
 
 
-def _direction_batches(works: list[DirectionWork], recent: list, history: list):
-    for papers in (recent, history):
-        pending = deque((work, iter(papers)) for work in works)
-        while pending:
-            work, remaining = pending.popleft()
-            batch = []
-            for paper in remaining:
-                if paper.id not in work.decisions:
-                    batch.append(paper)
-                    if len(batch) == BATCH_SIZE:
-                        pending.append((work, remaining))
-                        break
-            if batch:
-                yield work, batch
+def _direction_batches(works: list[DirectionWork], papers: list):
+    pending = deque((work, iter(papers)) for work in works)
+    while pending:
+        work, remaining = pending.popleft()
+        if work.superseded:
+            continue
+        batch = []
+        for paper in remaining:
+            if paper.id not in work.decisions:
+                batch.append(paper)
+                if len(batch) == BATCH_SIZE:
+                    pending.append((work, remaining))
+                    break
+        if batch:
+            yield work, batch
 
 
 async def update_memberships(store, directions: list[dict], papers: list, window, now: datetime,
                              key: str, classify, *, store_error: type[Exception],
                              max_requests: int = MAX_REQUESTS,
-                             time_budget: float = TIME_BUDGET_SECONDS) -> tuple[dict, Counter]:
+                             time_budget: float = TIME_BUDGET_SECONDS,
+                             priority_only: bool = False) -> tuple[dict, Counter]:
     """Return memberships confirmed by Supabase and counters without private identifiers."""
     stats = Counter(scopes=len(directions))
     if not directions:
         return {}, stats
     loop = asyncio.get_running_loop()
     deadline = loop.time() + time_budget
+    next_checkpoint = loop.time() + CHECKPOINT_SECONDS
     today = window.end + timedelta(days=1)
+    priority_start = today - timedelta(days=PRIORITY_DAYS_BEFORE_TODAY)
     fingerprints = {paper.id: paper_fingerprint(paper) for paper in papers}
     sorted_papers = sorted(papers, key=lambda paper: (paper.published or date.min, paper.id), reverse=True)
-    recent = [paper for paper in sorted_papers if paper.published is not None
-              and window.previous_start <= paper.published <= today]
-    recent_ids = {paper.id for paper in recent}
-    history = [paper for paper in sorted_papers if paper.id not in recent_ids]
+    priority, recent, history = [], [], []
+    for paper in sorted_papers:
+        day = paper.published
+        if day is not None and priority_start <= day <= today:
+            priority.append(paper)
+        elif day is not None and window.previous_start <= day < priority_start:
+            recent.append(paper)
+        else:
+            history.append(paper)
 
     works = []
     for direction in directions:
@@ -209,9 +237,9 @@ async def update_memberships(store, directions: list[dict], papers: list, window
         decisions = reusable_decisions(existing, direction, key, fingerprints)
         stats["reused"] += len(decisions)
         works.append(DirectionWork(direction, existing, decisions))
-    # Rotate the first direction so a global request cap also makes progress for new scopes.
+    # Round-robin starts at a different direction each half-hour slot.
     if works:
-        offset = today.toordinal() % len(works)
+        offset = int(now.timestamp()) // (30 * 60) % len(works)
         works = works[offset:] + works[:offset]
 
     async def request(work, batch, timeout):
@@ -223,65 +251,104 @@ async def update_memberships(store, directions: list[dict], papers: list, window
         except (BatchResponseError, TimeoutError):
             return {}
 
-    batches = _direction_batches(works, recent, history)
-    failed_streak = 0
-    while stats["requests"] < max_requests and (remaining := deadline - loop.time()) > 0:
-        wave = []
-        for _ in range(min(CONCURRENCY, max_requests - stats["requests"])):
-            item = next(batches, None)
-            if item is not None:
-                wave.append(item)
-        if not wave:
-            break
-        stats["requests"] += len(wave)
-        results = await asyncio.gather(*(
-            request(work, batch, min(remaining, REQUEST_TIMEOUT_SECONDS)) for work, batch in wave
-        ))
-        fatal = False
-        for (work, batch), result in zip(wave, results):
-            if not result:
-                stats["failed_batches"] += 1
-                failed_streak += 1
-                fatal |= result is None
-                continue
-            failed_streak = 0
-            stats["classified"] += len(batch)
-            for paper, match in zip(batch, (result[i] for i in range(1, len(batch) + 1))):
-                sign = "+" if match else "-"
-                work.decisions[paper.id] = sign + fingerprints[paper.id]
-        if fatal or failed_streak >= 3 * CONCURRENCY:
-            stats["provider_stopped"] += 1
-            break
+    generation = now.astimezone(timezone.utc)
 
-    saved = {}
-    for work in works:
+    def publish_snapshot(work, *, final=False):
+        nonlocal generation
         direction = work.direction
-        direction_id = direction["id"]
         payload = membership_payload(papers, work.decisions, today, window)
-        stats["pending"] += payload["corpus_total"] - payload["classified"]
-        if payload["window_complete"]:
-            stats["complete_windows"] += 1
+        if final:
+            stats["pending"] += payload["corpus_total"] - payload["classified"]
+            stats["complete_windows"] += int(payload["window_complete"])
+            stats["complete_priority_windows"] += int(payload["priority_complete"])
+        if work.superseded:
+            return None
         if (work.existing.get("model_key") == key
                 and _revision(work.existing.get("direction_updated_at")) == _revision(direction["updated_at"])
                 and work.existing.get("payload") == payload and work.existing.get("decisions") == work.decisions):
-            saved[direction_id] = payload
-            stats["unchanged"] += 1
-            continue
+            work.dirty = False
+            if final and not work.published:
+                stats["unchanged"] += 1
+            return payload
+        # Keep ordering anchored to when the run began, including subsequent checkpoints.
+        generated_at = generation.isoformat()
+        generation += timedelta(microseconds=1)
+        snapshot = {
+            "direction_id": direction["id"],
+            "direction_updated_at": direction["updated_at"],
+            "generated_at": generated_at,
+            "model_key": key,
+            "payload": payload,
+            "decisions": dict(work.decisions),
+        }
         try:
-            published = store.publish_membership({
-                "p_direction_id": direction_id,
-                "p_direction_updated_at": direction["updated_at"],
-                "p_generated_at": now.astimezone(timezone.utc).isoformat(),
-                "p_model_key": key,
-                "p_payload": payload,
-                "p_decisions": work.decisions,
-            })
+            published = store.publish_membership({f"p_{field}": value for field, value in snapshot.items()})
         except store_error:
             stats["store_failures"] += 1
-            continue
-        if published:
-            saved[direction_id] = payload
-            stats["published"] += 1
-        else:
+            return None
+        if not published:
+            work.superseded = True
             stats["superseded"] += 1
+            return None
+        stats["published"] += int(not work.published)
+        stats["checkpoints"] += int(not final)
+        work.existing = snapshot
+        work.dirty = False
+        work.published = True
+        return payload
+
+    failed_streak = completed_batches = 0
+    stopped = False
+    stages = (priority,) if priority_only else (priority, recent, history)
+    for stage, stage_papers in enumerate(stages):
+        batches = _direction_batches(works, stage_papers)
+        while stats["requests"] < max_requests and (remaining := deadline - loop.time()) > 0:
+            wave = list(islice(batches, min(CONCURRENCY, max_requests - stats["requests"])))
+            if not wave:
+                break
+            stats["requests"] += len(wave)
+            results = await asyncio.gather(*(
+                request(work, batch, min(remaining, REQUEST_TIMEOUT_SECONDS)) for work, batch in wave
+            ))
+            for (work, batch), result in zip(wave, results):
+                if not result:
+                    stats["failed_batches"] += 1
+                    failed_streak += 1
+                    stopped |= result is None
+                    continue
+                failed_streak = 0
+                stats["classified"] += len(batch)
+                completed_batches += 1
+                work.dirty = True
+                for index, paper in enumerate(batch, 1):
+                    sign = "+" if result[index] else "-"
+                    work.decisions[paper.id] = sign + fingerprints[paper.id]
+            # Apply every result before publishing, with one writer in the scheduler.
+            if stage == 0:
+                for work in works:
+                    if work.dirty and not work.early_checkpoint_attempted:
+                        work.early_checkpoint_attempted = True
+                        publish_snapshot(work)
+            if completed_batches >= CHECKPOINT_BATCHES or loop.time() >= next_checkpoint:
+                for work in works:
+                    if work.dirty and not work.superseded:
+                        publish_snapshot(work)
+                completed_batches = 0
+                next_checkpoint = loop.time() + CHECKPOINT_SECONDS
+            if stopped or failed_streak >= 3 * CONCURRENCY:
+                stats["provider_stopped"] += 1
+                stopped = True
+                break
+        if stopped or stats["requests"] >= max_requests or loop.time() >= deadline:
+            break
+        if stage + 1 < len(stages):
+            for work in works:
+                if not work.superseded and (work.dirty or (stage == 0 and work.existing)):
+                    publish_snapshot(work)
+
+    saved = {}
+    for work in works:
+        payload = publish_snapshot(work, final=True)
+        if payload is not None:
+            saved[work.direction["id"]] = payload
     return saved, stats

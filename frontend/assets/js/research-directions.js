@@ -60,6 +60,7 @@ const COPY = {
     semanticScanning: "Loading AI matches…",
     semanticPending: "Waiting for AI matching.",
     semanticPartial: "AI matching is still in progress. Showing confirmed matches.",
+    semanticBackfilling: "Recent papers are ready. Older papers are being classified.",
     semanticError: "Could not load AI matches.",
     semanticCurated: "Semantic results in Publications cover papers with matched arXiv IDs.",
   },
@@ -88,6 +89,7 @@ const COPY = {
     semanticScanning: "正在加载 AI 匹配结果…",
     semanticPending: "正在等待 AI 匹配。",
     semanticPartial: "AI 匹配仍在进行，当前显示已确认的论文。",
+    semanticBackfilling: "近期论文已匹配，正在补齐历史论文。",
     semanticError: "无法加载 AI 匹配结果。",
     semanticCurated: "出版物的语义匹配仅覆盖具有匹配 arXiv 编号的论文。",
   },
@@ -169,7 +171,9 @@ export function createResearchDirections({ root, results, language, onSignIn, on
     }
     if (state.status === "loading") parts.push(state.semantic ? copy.semanticScanning : copy.scanning);
     if (state.status === "pending") parts.push(copy.semanticPending);
-    if (state.status === "partial") parts.push(state.semantic ? copy.semanticPartial : copy.partial);
+    if (state.status === "partial") {
+      parts.push(state.semantic ? (state.backfilling ? copy.semanticBackfilling : copy.semanticPartial) : copy.partial);
+    }
     if (state.status === "error") parts.push(copy.semanticError);
     if (state.semantic && state.curated) parts.push(copy.semanticCurated);
     resultText.textContent = parts.join(" · ");

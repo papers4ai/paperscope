@@ -151,13 +151,160 @@ class DirectionClassifierTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(first["recent30"], 2)
             self.assertEqual(first["years"], [{"year": 2026, "count": 2}])
             self.assertEqual(first["window_end"], "2026-12-11")
-            next_store = Store({DIRECTION["id"]: cached_row(store.membership_writes[0])})
+            next_store = Store({DIRECTION["id"]: cached_row(store.membership_writes[-1])})
             seen.clear()
             finished, stats = await memberships(next_store, papers, classify, max_requests=1)
             self.assertEqual(seen, [older.title])
             self.assertEqual(stats["reused"], 3)
             self.assertEqual(finished[DIRECTION["id"]]["classified"], 4)
             self.assertEqual(finished[DIRECTION["id"]]["window_revision"], first["window_revision"])
+
+    async def test_prioritizes_both_directions_and_publishes_before_backfill(self):
+        second = {**DIRECTION, "id": "00000000-0000-4000-8000-000000000002", "name": "Other direction"}
+        today = make_paper("2612.00003", "Today", "2026-12-12")
+        edge = make_paper("2612.00002", "Seven dates ago", "2026-12-05")
+        rest = make_paper("2612.00001", "Eight dates ago", "2026-12-04")
+        history = make_paper("2608.00001", "Old paper", "2026-08-12")
+        call_titles = []
+        store = Store()
+
+        async def classify(prompt):
+            data = prompt_data(prompt)
+            titles = [item["title"] for item in data["papers"]]
+            call_titles.append(titles)
+            if rest.title in titles:
+                self.assertEqual(len(store.membership_writes), 2)
+                for write in store.membership_writes:
+                    snapshot = write["p_payload"]
+                    self.assertEqual(snapshot["priority_start"], "2026-12-05")
+                    self.assertEqual(snapshot["priority_total"], 2)
+                    self.assertEqual(snapshot["priority_classified"], 2)
+                    self.assertTrue(snapshot["priority_complete"])
+                    self.assertFalse(snapshot["window_complete"])
+            return [{"index": item["index"], "match": True} for item in data["papers"]]
+
+        with patch.object(classifier, "BATCH_SIZE", 2), patch.object(classifier, "CONCURRENCY", 2):
+            saved, stats = await classifier.update_memberships(
+                store, [DIRECTION, second], [history, rest, edge, today], WINDOW, NOW, MODEL_KEY, classify,
+                store_error=trends.TrendRunError,
+            )
+        self.assertEqual(call_titles, [[today.title, edge.title]] * 2 + [[rest.title]] * 2 + [[history.title]] * 2)
+        self.assertEqual(stats["published"], 2)
+        self.assertEqual(stats["checkpoints"], 4)
+        self.assertEqual(stats["complete_priority_windows"], 2)
+        for direction in (DIRECTION, second):
+            self.assertEqual(saved[direction["id"]]["classified"], 4)
+            writes = [write for write in store.membership_writes if write["p_direction_id"] == direction["id"]]
+            timestamps = [datetime.fromisoformat(write["p_generated_at"]) for write in writes]
+            self.assertTrue(all(before < after for before, after in zip(timestamps, timestamps[1:])))
+            self.assertEqual([write["p_payload"]["classified"] for write in writes], [2, 3, 4])
+            self.assertEqual([len(write["p_decisions"]) for write in writes], [2, 3, 4])
+
+    async def test_release_can_limit_requests_to_newest_papers_and_keep_cached_history(self):
+        old = make_paper("2608.00001", "Already classified", "2026-08-12")
+        backlog = make_paper("2612.00001", "Older backlog", "2026-12-01")
+        newest = make_paper("2612.00002", "New priority", "2026-12-12")
+        cached = Store()
+        await memberships(cached, [old], AsyncMock(return_value=[{"index": 1, "match": True}]))
+        store = Store({DIRECTION["id"]: cached_row(cached.membership_writes[-1])})
+        classify = AsyncMock(return_value=[{"index": 1, "match": True}])
+        saved, stats = await memberships(store, [old, backlog, newest], classify, priority_only=True)
+        self.assertEqual(stats["requests"], 1)
+        self.assertEqual(prompt_data(classify.call_args.args[0])["papers"][0]["title"], newest.title)
+        payload = saved[DIRECTION["id"]]
+        self.assertEqual(payload["paper_ids"], [old.id, newest.id])
+        self.assertEqual(payload["corpus_total"], 3)
+        self.assertTrue(payload["priority_complete"])
+        self.assertFalse(payload["window_complete"])
+
+    async def test_periodic_history_checkpoint_is_available_before_last_batch_and_skips_idle_writes(self):
+        papers = [make_paper(f"2608.0000{i}", f"Old paper {i}", "2026-08-12") for i in range(1, 4)]
+        store = Store()
+
+        async def classify(prompt):
+            if prompt_data(prompt)["papers"][0]["title"] == "Old paper 1":
+                self.assertEqual(len(store.membership_writes), 1)
+                self.assertEqual(store.membership_writes[0]["p_payload"]["classified"], 2)
+            return [{"index": 1, "match": True}]
+
+        with (patch.object(classifier, "BATCH_SIZE", 1), patch.object(classifier, "CONCURRENCY", 1),
+              patch.object(classifier, "CHECKPOINT_BATCHES", 2)):
+            saved, stats = await memberships(store, papers, classify)
+        self.assertEqual(stats["checkpoints"], 1)
+        self.assertEqual(saved[DIRECTION["id"]]["classified"], 3)
+        idle = Store({DIRECTION["id"]: cached_row(store.membership_writes[-1])})
+        never = AsyncMock()
+        confirmed, stats = await memberships(idle, papers, never)
+        never.assert_not_awaited()
+        self.assertEqual(stats["unchanged"], 1)
+        self.assertEqual(confirmed, saved)
+        self.assertFalse(idle.membership_writes)
+
+    async def test_time_checkpoint_flushes_even_before_batch_threshold(self):
+        later = make_paper("2608.00002", "First historical batch", "2026-08-12")
+        earlier = make_paper("2608.00001", "Second historical batch", "2026-08-11")
+        store = Store()
+
+        async def classify(prompt):
+            if prompt_data(prompt)["papers"][0]["title"] == earlier.title:
+                self.assertEqual(store.membership_writes[0]["p_payload"]["classified"], 1)
+            return [{"index": 1, "match": True}]
+
+        with (patch.object(classifier, "BATCH_SIZE", 1), patch.object(classifier, "CONCURRENCY", 1),
+              patch.object(classifier, "CHECKPOINT_SECONDS", 0)):
+            saved, stats = await memberships(store, [later, earlier], classify)
+        self.assertEqual(stats["checkpoints"], 2)
+        self.assertEqual(stats["published"], 1)
+        self.assertEqual(saved[DIRECTION["id"]]["classified"], 2)
+
+    async def test_failed_checkpoint_is_retried_and_superseded_direction_stops(self):
+        near = make_paper("2612.00001", "Latest paper", "2026-12-11")
+        history = make_paper("2608.00001", "Old paper", "2026-08-12")
+        seen = []
+
+        async def classify(prompt):
+            seen.append(prompt_data(prompt)["papers"][0]["title"])
+            return [{"index": 1, "match": True}]
+
+        class FirstWriteFailure(Store):
+            def publish_membership(self, params):
+                super().publish_membership(params)
+                if len(self.membership_writes) == 1:
+                    raise trends.TrendRunError("simulated temporary failure")
+                return True
+
+        store = FirstWriteFailure()
+        saved, stats = await memberships(store, [near, history], classify)
+        self.assertEqual(stats["store_failures"], 1)
+        self.assertEqual(stats["published"], 1)
+        self.assertEqual(saved[DIRECTION["id"]]["classified"], 2)
+        self.assertEqual([write["p_payload"]["classified"] for write in store.membership_writes], [1, 1, 2])
+        stale = Store(succeeds=False)
+        seen.clear()
+        saved, stats = await memberships(stale, [near, history], classify)
+        self.assertEqual(seen, [near.title])
+        self.assertEqual(stats["superseded"], 1)
+        self.assertFalse(saved)
+        self.assertEqual(len(stale.membership_writes), 1)
+
+    async def test_last_confirmed_partial_is_not_returned_as_final_on_a_write_error(self):
+        near = make_paper("2612.00001", "Latest paper", "2026-12-11")
+        rest = make_paper("2611.00001", "Older in window", "2026-11-11")
+
+        class LastWriteFailure(Store):
+            def publish_membership(self, params):
+                super().publish_membership(params)
+                if params["p_payload"]["classified"] == 2:
+                    raise trends.TrendRunError("simulated loss of database connectivity")
+                return True
+
+        store = LastWriteFailure()
+        classify = AsyncMock(return_value=[{"index": 1, "match": True}])
+        saved, stats = await memberships(store, [near, rest], classify, max_requests=2)
+        self.assertEqual(stats["published"], 1)
+        self.assertEqual(stats["store_failures"], 1)
+        self.assertEqual(stats["checkpoints"], 1)
+        self.assertFalse(saved)
 
     async def test_changed_content_and_model_invalidates_old_decision(self):
         paper = make_paper("2612.00001", "A paper", "2026-12-11")

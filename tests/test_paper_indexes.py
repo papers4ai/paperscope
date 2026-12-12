@@ -39,6 +39,10 @@ class PaperIndexesTest(unittest.TestCase):
                 {"published": "2026-12-13", "title": "Winner", "abstract": "Matchable excerpt"},
                 {"published": "2026-12-14", "title": "Tomorrow", "abstract": "Usable text"},
             ])
+            recent = index["previews"]["feed:recent"]
+            self.assertIn(recent, index["revisions"])
+            self.assertEqual([row["title"] for row in json.loads((data / recent).read_text())],
+                             ["Tomorrow", "Winner", "Outside window"])
 
     def test_shard_revisions_previews_and_unique_venue_counts(self):
         with TemporaryDirectory() as temp:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import asyncio
 import hashlib
 import json
@@ -371,7 +372,7 @@ def provider_config() -> tuple[str, str, list[str]]:
     return model, base_url, keys
 
 
-async def main() -> int:
+async def main(*, classification_only: bool = False, priority_only: bool = False) -> int:
     from backend.db import get_client
 
     now = datetime.now(timezone.utc)
@@ -411,21 +412,29 @@ async def main() -> int:
             return await request_classification(next_client(), model, prompt)
 
         semantic_directions = store.directions(semantic=True)
+        if classification_only and not semantic_directions:
+            print("[research memberships] scopes=0", flush=True)
+            return 0
         papers = load_public_feed(DATA_DIR, None if semantic_directions else window)
+        memberships, membership_stats = await update_memberships(
+            store, semantic_directions, papers, window, now, model_key(base_url, model), classify,
+            store_error=TrendRunError, time_budget=15 * 60 if classification_only else 24 * 60,
+            priority_only=priority_only,
+        )
+        fields = ("scopes", "requests", "classified", "reused", "pending", "complete_priority_windows",
+                  "complete_windows", "checkpoints", "published", "unchanged", "superseded", "failed_batches",
+                  "provider_stopped", "store_failures")
+        print("[research memberships] " + " ".join(f"{field}={membership_stats[field]}" for field in fields),
+              flush=True)
+        membership_failed = bool(membership_stats["failed_batches"] or membership_stats["store_failures"])
+        if classification_only:
+            return int(membership_failed)
         trend_papers = [paper for paper in papers if paper.published is not None
                         and window.previous_start <= paper.published <= window.end]
         public_report_deadline = min(loop.time() + 8 * 60, runner_deadline) if semantic_directions else runner_deadline
         stats = await update_analyses(
             store, trend_papers, now, model, base_url, analyze, deadline=public_report_deadline,
         )
-        memberships, membership_stats = await update_memberships(
-            store, semantic_directions, papers, window, now, model_key(base_url, model), classify,
-            store_error=TrendRunError,
-        )
-        fields = ("scopes", "requests", "classified", "reused", "pending", "complete_windows",
-                  "published", "unchanged", "superseded", "failed_batches", "provider_stopped", "store_failures")
-        print("[research memberships] " + " ".join(f"{field}={membership_stats[field]}" for field in fields),
-              flush=True)
         if semantic_directions:
             stats.update(await update_analyses(
                 store, trend_papers, now, model, base_url, analyze,
@@ -434,13 +443,18 @@ async def main() -> int:
     fields = ("scopes", "published", "no_data", "unchanged", "superseded", "waiting_membership", "deferred",
               "model_failures", "model_fatal", "publish_failures")
     print("[research trends] " + " ".join(f"{field}={stats[field]}" for field in fields), flush=True)
-    return int(bool(stats["model_failures"] or stats["publish_failures"]
-                    or membership_stats["failed_batches"] or membership_stats["store_failures"]))
+    return int(membership_failed or bool(stats["model_failures"] or stats["publish_failures"]))
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--classification-only", action="store_true", help="Update paper matches without generating trend reports.")
+    mode.add_argument("--priority-only", action="store_true", help="Update the newest paper matches only.")
+    args = parser.parse_args()
     try:
-        exit_code = asyncio.run(main())
+        exit_code = asyncio.run(main(classification_only=args.classification_only or args.priority_only,
+                                     priority_only=args.priority_only))
     except TrendRunError as error:
         print(f"[research trends] failed: {error}", flush=True)
         exit_code = 1
