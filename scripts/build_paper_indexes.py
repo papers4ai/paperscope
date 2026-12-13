@@ -96,9 +96,12 @@ def build_indexes(data_dir, output_dir=None):
     feed_metadata = {}
     feed_daily = {}
     feed_recent = {}
+    feed_extended = {}
+
     today = datetime.now(ZoneInfo("Asia/Shanghai")).date()
     daily_start = (today - timedelta(days=1)).isoformat()
     daily_end = (today + timedelta(days=1)).isoformat()
+    extended_start = (today - timedelta(days=89)).isoformat()
     recent_start = (today - timedelta(days=RECENT_PREVIEW_DAYS)).isoformat()
     for path in feed_paths:
         index["feed"][path.stem[-4:]] = path.name
@@ -115,6 +118,10 @@ def build_indexes(data_dir, output_dir=None):
                     feed_metadata[paper_id] = (priority, published, paper.get("year"))
                     day = published[:10]
                     valid_day = publication_day(published)
+                    if extended_start <= day < recent_start and valid_day:
+                        feed_extended[paper_id] = paper
+                    else:
+                        feed_extended.pop(paper_id, None)
                     if recent_start <= day <= daily_end and valid_day:
                         feed_recent[paper_id] = paper
                     else:
@@ -130,6 +137,7 @@ def build_indexes(data_dir, output_dir=None):
                         feed_daily.pop(paper_id, None)
     index["feed_stats"] = paper_stats(feed_metadata)
     if feed_paths:
+        previews["feed:extended"] = sorted(feed_extended.values(), key=publication_key, reverse=True)
         previews["feed:recent"] = sorted(feed_recent.values(), key=publication_key, reverse=True)
     daily_path = output_dir / "papers_preview_feed_daily.json"
     write_json(daily_path, list(feed_daily.values()))

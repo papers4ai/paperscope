@@ -168,6 +168,23 @@ test("new directions show a labeled local preview until the first saved decision
   assert.deepEqual(results.at(-1), []);
 });
 
+test("keyword preview expands even with no recent hits and can search the archive", async () => {
+  const older = { id: "2611.00001", title: "A robot study", published: "2026-11-10" };
+  const historical = { id: "2401.00001", title: "Older robot study", published: "2024-01-10" };
+  const { select, element, results, updates, box } = openPersonalFeed({
+    preview: [older], recentPreview: [], archiveRows: [older, historical],
+    membership: { status: "pending", data: null },
+  });
+  await select("robotics");
+  assert.deepEqual(results.at(-1), [older.id]);
+  assert.equal(updates.at(-1).counts.robotics, 1);
+  element("#paper-load-history").dispatchEvent(new Event("click"));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(results.at(-1), [older.id, historical.id]);
+  assert.equal(updates.at(-1).counts.robotics, 2);
+  assert.equal(element("#paper-preview").hidden, true);
+});
+
 test("confirmed recent matches appear before the archive is needed", async () => {
   const accepted = { id: "accepted", title: "Mammography screening", published: "2026-12-12" };
   const previous = { id: "older", title: "Early diagnosis", published: "2026-03-01" };

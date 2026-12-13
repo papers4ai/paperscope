@@ -19,6 +19,8 @@ class PaperIndexesTest(unittest.TestCase):
             data = Path(temp)
             (data / "papers_curated_manifest.json").write_text("{}", encoding="utf-8")
             (data / "papers_2026.json").write_text(json.dumps([
+                {"id": "2611.12345", "published": "2026-11-13", "title": "Extended"},
+                {"id": "2608.12345", "published": "2026-08-13", "title": "Old"},
                 {"id": "2612.12345v1", "published": "2026-12-13", "title": "Replaced"},
                 {"id": "arXiv:2612.12345v2", "published": "2026-12-13", "title": "Winner",
                  "abstract_short": "Matchable excerpt", "abstract_excerpt": "Fallback"},
@@ -39,6 +41,8 @@ class PaperIndexesTest(unittest.TestCase):
                 {"published": "2026-12-13", "title": "Winner", "abstract": "Matchable excerpt"},
                 {"published": "2026-12-14", "title": "Tomorrow", "abstract": "Usable text"},
             ])
+            extended = index["previews"]["feed:extended"]
+            self.assertEqual([row["title"] for row in json.loads((data / extended).read_text())], ["Extended"])
             recent = index["previews"]["feed:recent"]
             self.assertIn(recent, index["revisions"])
             self.assertEqual([row["title"] for row in json.loads((data / recent).read_text())],
