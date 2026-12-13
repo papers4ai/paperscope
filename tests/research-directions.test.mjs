@@ -565,3 +565,24 @@ test("a second JWT rejection signs out only if the rejected token is still curre
     unsubscribe();
   }
 });
+
+test("manual refresh reads the full snapshot, reports failures and retries unchanged timestamps", async () => {
+  let row = matching;
+  mockFetch(url => {
+    assert.ok(url.searchParams.get("select").includes("payload"));
+    return row ? Response.json([row]) : new Response(null, { status: 503 });
+  });
+  const membership = createResearchMemberships();
+  membership.setDirections({ ownerId, directions: [semantic] });
+  await membership.revalidate();
+  const before = membership.get(semantic.id);
+  row = null;
+  assert.equal((await membership.revalidate({ full: true })).failed, true);
+  assert.strictEqual(membership.get(semantic.id), before);
+  row = { ...matching, payload: { ...matching.payload, preliminary_ids: matching.payload.paper_ids } };
+  const update = await membership.revalidate({ full: true });
+  assert.equal(update.failed, false);
+  assert.ok(update.changed.has(semantic.id));
+  assert.equal(membership.get(semantic.id).isPreliminary("2612.12345"), true);
+  assert.equal((await membership.revalidate({ full: true })).changed.size, 0);
+});

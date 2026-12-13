@@ -6,7 +6,7 @@ import { createDirectionMatcher, createResearchDirections } from "./research-dir
 import { beijingDateKey, createPersonalDashboard, paperPublicationDay, summarizePaperScope } from "./personal-dashboard.js?v=20261213a";
 import { createPaperCollection, createPaperShardFetcher } from "./paper-loading.js?v=20261212b";
 import { createResearchTrends } from "./research-trends.js?v=20261212g";
-import { createResearchMemberships } from "./research-memberships.js?v=20261213a";
+import { createResearchMemberships } from "./research-memberships.js?v=20261213b";
 
 const state = {
   mode: "feed",
@@ -1109,6 +1109,8 @@ function publishDashboard() {
       todayCounts[id] = data.today_count;
     }
   }
+  $("#match-refresh").hidden = !Object.keys(membershipStatuses).length;
+  $("#match-refresh-button").textContent = currentLang === "zh" ? "刷新匹配" : "Refresh matches";
   personalDashboard.update({
     ...dashboardScope, scopeLabel, allTotal: defaultArxivTotal, counts, membershipStatuses,
     allToday: today.total ?? null, todayCounts, coverage: selectedSemanticMembership()?.data, yearsByTopic,
@@ -1135,6 +1137,8 @@ function setDashboardDirections(snapshot) {
   if (snapshot.selectedId !== directionSnapshot.selectedId || previous?.updated_at !== next?.updated_at) {
     dashboardScope = { metrics: null, status: "loading" };
   }
+  if (snapshot.ownerId !== directionSnapshot.ownerId || snapshot.selectedId !== directionSnapshot.selectedId ||
+      previous?.updated_at !== next?.updated_at) $("#match-refresh-status").textContent = "";
   directionSnapshot = snapshot;
   researchMemberships.setDirections(snapshot);
   personalTrends.setDirections(snapshot);
@@ -2082,13 +2086,40 @@ const personalTrends = createResearchTrends({
   language: () => currentLang,
   membershipFor: id => researchMemberships.get(id),
 });
-function refreshVisibleMemberships() {
-  if (!document.hidden && state.mode !== "deadlines") {
-    researchMemberships.revalidate();
+async function refreshVisibleMemberships(manual = false) {
+  if (document.hidden || state.mode === "deadlines") return;
+  const button = $("#match-refresh-button");
+  const status = $("#match-refresh-status");
+  const snapshot = directionSnapshot;
+  const zh = currentLang === "zh";
+  if (manual) {
+    button.disabled = true;
+    status.textContent = zh ? "正在读取最新结果…" : "Checking for new results…";
+  }
+  try {
+    const result = await researchMemberships.revalidate({ full: manual });
+    if (snapshot !== directionSnapshot || !result) return;
+    if (result.failed) {
+      status.textContent = zh ? "部分结果读取失败，请重试。" : "Some results could not be refreshed. Try again.";
+      return;
+    }
+    const ids = snapshot.selectedId ? [snapshot.selectedId] : snapshot.directions.map(row => row.id);
+    const matches = ids.map(id => researchMemberships.get(id)).filter(Boolean);
+    const changed = ids.some(id => result.changed.has(id));
+    const checked = new Date().toLocaleTimeString(zh ? "zh-CN" : "en-US");
+    const message = !matches.some(entry => entry.data)
+      ? (zh ? "等待后台首次写入" : "Waiting for the first saved results")
+      : changed ? (zh ? "匹配结果已更新" : "Matches updated")
+        : (zh ? "后台暂无新结果" : "No newer results");
+    status.textContent = checked + " · " + message;
+    if (manual && !changed && snapshot.selectedId && matches.length) void reload({ preservePage: true });
+  } finally {
+    if (manual) button.disabled = false;
     personalTrends.revalidate();
   }
 }
-document.addEventListener("visibilitychange", refreshVisibleMemberships);
+$("#match-refresh-button").addEventListener("click", () => refreshVisibleMemberships(true));
+document.addEventListener("visibilitychange", () => refreshVisibleMemberships());
 setInterval(refreshVisibleMemberships, 30_000);
 const personalDashboard = createPersonalDashboard({
   navigation: $("#personal-topic-navigation"),

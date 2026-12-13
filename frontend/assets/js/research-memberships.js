@@ -81,20 +81,29 @@ export function createResearchMemberships({ onChange } = {}) {
   let request;
   let checkedAt = 0;
 
-  function revalidate({ force = false } = {}) {
-    if (request) return request.promise;
+  function revalidate({ force = false, full = false } = {}) {
+    if (request && (!full || request.full)) return request.promise;
+    if (full) request?.controller.abort();
     const allReady = [...entries.values()].every(entry => entry.status === "ready");
     const maxAge = allReady ? REVALIDATE_AFTER : REVALIDATE_PENDING_AFTER;
-    if (!ownerId || !revisions.size || (!force && Date.now() - checkedAt < maxAge)) {
+    if (!ownerId || !revisions.size || (!full && !force && Date.now() - checkedAt < maxAge)) {
       return Promise.resolve();
     }
     const controller = new AbortController();
-    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(REQUEST_TIMEOUT)]);
-    const pending = { controller };
+    const transport = new AbortController();
+    const signal = transport.signal;
+    controller.signal.addEventListener("abort", () => transport.abort(), { once: true });
+    const timeout = () => transport.abort(new DOMException("Deadline reached", "TimeoutError"));
+    const timer = typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(REQUEST_TIMEOUT) : null;
+    timer?.addEventListener("abort", timeout, { once: true });
+    const fallbackTimer = timer ? null : setTimeout(timeout, REQUEST_TIMEOUT);
+    const pending = { controller, full };
+    let failed = false;
     const changed = new Set();
     const store = (id, entry) => {
       const previous = entries.get(id);
-      if (previous?.status === entry.status && previous.generatedAt === entry.generatedAt) return;
+      if (previous?.status === entry.status && previous.generatedAt === entry.generatedAt
+          && (!full || JSON.stringify(previous.data) === JSON.stringify(entry.data))) return;
       changed.add(id);
       entries.set(id, entry);
     };
@@ -110,7 +119,7 @@ export function createResearchMemberships({ onChange } = {}) {
       signal.addEventListener("abort", onAbort, { once: true });
     });
     async function refresh() {
-      const initial = !checkedAt;
+      const initial = full || !checkedAt;
       const heads = await listMemberships(expectedOwner, ids, signal, initial ? includePayload : MEMBERSHIP_FIELDS);
       if (!current() || signal.aborted) return;
       const byId = new Map(heads.map(row => [row?.direction_id, row]));
@@ -122,7 +131,7 @@ export function createResearchMemberships({ onChange } = {}) {
           store(id, empty("pending"));
           continue;
         }
-        if (row.generated_at === entries.get(id)?.generatedAt && entries.get(id)?.data) continue;
+        if (!full && row.generated_at === entries.get(id)?.generatedAt && entries.get(id)?.data) continue;
         changedIds.push(id);
       }
       if (!changedIds.length) return;
@@ -137,23 +146,33 @@ export function createResearchMemberships({ onChange } = {}) {
         }
         const membership = parsePayload(row?.payload);
         if (membership) store(id, { ...membership, generatedAt: row.generated_at });
-        else if (!entries.get(id)?.data) store(id, empty("error"));
+        else {
+          failed = true;
+          if (!entries.get(id)?.data) store(id, empty("error"));
+        }
       }
     }
     pending.promise = Promise.race([refresh(), abort]).catch(error => {
       if (!current()) return;
+      failed = true;
       for (const id of ids) {
         if (canKeepLastResult(error) && (entries.get(id)?.data || absent.has(id))) continue;
         store(id, empty("error"));
       }
     }).finally(() => {
+      timer?.removeEventListener("abort", timeout);
+      clearTimeout(fallbackTimer);
       signal.removeEventListener("abort", onAbort);
       if (request !== pending) return;
       checkedAt = Date.now();
       request = undefined;
       if (changed.size) return onChange?.(changed);
+    }).then(() => {
+      if (controller.signal.aborted) return;
+      return { failed, changed };
     }).catch(() => {
       console.warn("Could not render AI research matches.");
+      return { failed: true, changed };
     });
     return pending.promise;
   }
