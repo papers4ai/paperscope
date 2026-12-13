@@ -2,11 +2,11 @@ import { getPaper,
          signInWithEmail, signUpWithEmail, signInWithGitHub, signOut,
          onAuthStateChange, handleOAuthCallback, getStoredSession } from "./supabase.js?v=20261212b";
 import { S2_PAPER_API } from "./config.js?v=20261212b";
-import { createDirectionMatcher, createResearchDirections } from "./research-directions.js?v=20261212g";
-import { beijingDateKey, createPersonalDashboard, paperPublicationDay, summarizePaperScope } from "./personal-dashboard.js?v=20261212j";
+import { createDirectionMatcher, createResearchDirections } from "./research-directions.js?v=20261213a";
+import { beijingDateKey, createPersonalDashboard, paperPublicationDay, summarizePaperScope } from "./personal-dashboard.js?v=20261213a";
 import { createPaperCollection, createPaperShardFetcher } from "./paper-loading.js?v=20261212b";
 import { createResearchTrends } from "./research-trends.js?v=20261212g";
-import { createResearchMemberships } from "./research-memberships.js?v=20261212j";
+import { createResearchMemberships } from "./research-memberships.js?v=20261213a";
 
 const state = {
   mode: "feed",
@@ -844,7 +844,10 @@ function paperCard(p) {
   const fav = favorites.has(p.id);
   const semantic = selectedSemanticMembership();
   const matchingKeyword = semantic ? null : researchDirections.keywordFor(p);
-  const relevance = semantic?.matches(p) ? t("aiDirectionMatch")
+  const matchLabel = semantic?.isPreliminary?.(p)
+    ? (currentLang === "zh" ? "初筛相关 · 待复核" : "Preliminary match · Pending review")
+    : t("aiDirectionMatch");
+  const relevance = semantic?.matches(p) ? matchLabel
     : matchingKeyword ? `${researchDirections.matchLabel()} · ${esc(matchingKeyword)}` : "";
 
   return `<article class="paper-card" data-id="${esc(p.id)}">
@@ -1055,6 +1058,7 @@ function applyFeedFilters(papers, semantic = selectedSemanticMembership()) {
 let paperViewGeneration = 0;
 let activePaperCollection;
 let visibleSemanticView;
+let renderedMembership;
 const openedHistory = new Set();
 let directionSnapshot = { directions: [], selectedId: null };
 let directionSignature = "";
@@ -1066,8 +1070,15 @@ let dailyCards = {};
 let dailyCardWork;
 let dashboardScope = { metrics: null, status: "loading" };
 
+const pendingPreviews = new WeakMap();
+
+function visibleMembership(id) {
+  const saved = researchMemberships.get(id);
+  return saved?.status === "pending" ? pendingPreviews.get(saved) ?? saved : saved;
+}
+
 function selectedSemanticMembership() {
-  return researchMemberships.get(directionSnapshot.selectedId);
+  return visibleMembership(directionSnapshot.selectedId);
 }
 
 function publishDashboard() {
@@ -1084,9 +1095,12 @@ function publishDashboard() {
   const membershipStatuses = {};
   for (const { id, semantic_enabled: semantic } of directionSnapshot.directions) {
     if (!semantic) continue;
-    const membership = researchMemberships.get(id);
+    const membership = visibleMembership(id);
     membershipStatuses[id] = membership?.status === "partial" && membership.data?.priority_complete
       ? "backfilling" : membership?.status;
+    if (membership?.data?.preliminary_ids?.length) {
+      membershipStatuses[id] = membership.localPreview ? "preview" : "preliminary";
+    }
     counts[id] = membership?.data?.total;
     const data = membership?.data;
     if (data) yearsByTopic[id] = data.years;
@@ -1261,6 +1275,7 @@ $("#paper-load-history").addEventListener("click", () => {
 async function reload({ preservePage = false } = {}) {
   if (!preservePage) {
     paperPage = 0;
+    renderedMembership = undefined;
     visibleSemanticView = undefined;
   }
   const generation = ++paperViewGeneration;
@@ -1294,7 +1309,22 @@ async function reload({ preservePage = false } = {}) {
     stopDdlRefresh();
 
     const selected = researchDirections.hasSelection();
-    const semantic = selectedSemanticMembership();
+    let semantic = selectedSemanticMembership();
+    if (semantic?.status === "pending" && state.mode === "feed") {
+      const recent = await loadPaperPreview("feed:recent");
+      if (!isCurrent() || semantic !== researchMemberships.get(directionSnapshot.selectedId)) return;
+      const topic = directionSnapshot.directions.find(row => row.id === directionSnapshot.selectedId);
+      if (recent?.length && topic) {
+        const matches = createDirectionMatcher([topic.name, ...topic.keywords]);
+        const hits = recent.filter(matches);
+        if (hits.length) {
+          const data = { ...summarizePaperScope(hits), preliminary_ids: hits.map(row => row.id) };
+          const preview = { status: "partial", matches, data, isPreliminary: matches, localPreview: true };
+          pendingPreviews.set(semantic, preview);
+          semantic = preview;
+        }
+      }
+    }
     const backfilling = semantic?.status === "partial" && !!semantic.data?.priority_complete;
     const classificationStatus = semantic?.status === "error" ? "classificationError"
       : semantic?.status === "ready" ? "ready" : backfilling ? "backfilling" : "classifying";
@@ -1307,11 +1337,12 @@ async function reload({ preservePage = false } = {}) {
     let confirmed = sameView ? filter(_paperListFull, semantic) : [];
 
     function renderSemanticPapers(papers, status) {
-      const unchanged = visibleSemanticView === semanticView
+      const unchanged = renderedMembership === semantic && visibleSemanticView === semanticView
         && (papers.length || paperLoadStatus === status) && papers.length === _paperListFull.length
         && papers.every((paper, index) => paper === _paperListFull[index]);
       paperLoadStatus = status;
       if (!unchanged) render(papers);
+      renderedMembership = semantic;
       visibleSemanticView = semanticView;
     }
 

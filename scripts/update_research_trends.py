@@ -375,7 +375,7 @@ def provider_config() -> tuple[str, str, list[str]]:
 
 
 def log_memberships(stats: Counter) -> None:
-    fields = ("scopes", "requests", "classified", "reused", "pending", "refreshing", "complete_priority_windows",
+    fields = ("scopes", "requests", "screened", "classified", "reused", "pending", "refreshing", "complete_priority_windows",
               "complete_windows", "checkpoints", "published", "unchanged", "superseded", "failed_batches",
               "provider_stopped", "store_failures")
     categories = sorted(field for field in stats if field.startswith("provider_") and field not in fields)
@@ -438,6 +438,7 @@ async def main(*, classification_only: bool = False, priority_only: bool = False
             store_error=TrendRunError, time_budget=15 * 60 if classification_only else 24 * 60,
             concurrency=min(CONCURRENCY, max(1, len(keys))) if official_zhipu else CONCURRENCY,
             request_interval=60 if official_zhipu and model.lower() == "glm-4.7-flash" else 0,
+            screening_cache=os.getenv("PAPERSCOPE_SCREENING_CACHE"),
             priority_only=priority_only,
         )
         log_memberships(membership_stats)

@@ -25,6 +25,9 @@ function parsePayload(data) {
   const { total, classified, corpus_total, window_complete, today_date, today_count, today_total, recent7, recent30 } = data;
   const freshClassified = data.fresh_classified ?? classified;
   const ids = new Set(data.paper_ids);
+  const preliminaryIds = data.preliminary_ids ?? [];
+  if (!Array.isArray(preliminaryIds) || preliminaryIds.some(id => !ids.has(id))) return null;
+  const preliminary = new Set(preliminaryIds);
   if (![total, classified, freshClassified, corpus_total, recent7, recent30].every(isCount)
       || ids.size !== data.paper_ids.length || total !== ids.size
       || total > classified || freshClassified > classified || classified > corpus_total
@@ -39,6 +42,10 @@ function parsePayload(data) {
   return {
     status: freshClassified === corpus_total && window_complete ? "ready" : "partial",
     data,
+    isPreliminary(paper) {
+      const urlId = canonicalArxivId(paper?.arxiv_url);
+      return preliminary.has(ids.has(urlId) ? urlId : canonicalArxivId(typeof paper === "string" ? paper : paper?.id));
+    },
     matches(paper) {
       const id = typeof paper === "string" ? paper : paper?.id;
       if (ids.has(canonicalArxivId(paper?.arxiv_url))) return true;

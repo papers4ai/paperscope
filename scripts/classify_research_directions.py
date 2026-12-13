@@ -7,6 +7,7 @@ import base64
 import hashlib
 import json
 import re
+import time
 from collections import Counter, deque
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
@@ -14,6 +15,7 @@ from itertools import islice
 from math import isfinite
 from urllib.parse import urlsplit
 
+from scripts import research_screening
 from cleaning.llm_runtime import BatchResponseError, LLMRunError
 
 PROMPT_VERSION = "direction-membership-v1"
@@ -29,7 +31,7 @@ CHECKPOINT_BATCHES = 12
 CHECKPOINT_SECONDS = 90
 TITLE_LIMIT = 400
 ABSTRACT_LIMIT = 1600
-DECISION_PATTERN = re.compile(r"[+-][A-Za-z0-9_-]{22}")
+DECISION_PATTERN = re.compile(r"[+ktsun-][A-Za-z0-9_-]{22}")
 
 
 def model_key(base_url: str, model: str) -> str:
@@ -155,15 +157,17 @@ def restore_decisions(
         paper_id: decision for paper_id, decision in encoded.items()
         if paper_id in fingerprints and isinstance(decision, str)
         and DECISION_PATTERN.fullmatch(decision)
+        and (decision[0] in "+-" or decision[1:] == fingerprints[paper_id])
     }
     # Keep changed papers' old outcomes visible, but keep their old fingerprints so a failed refresh can resume.
-    fresh = {paper_id for paper_id, decision in retained.items() if decision[1:] == fingerprints[paper_id]}
+    fresh = {paper_id for paper_id, decision in retained.items() if decision[0] in "+-n" and decision[1:] == fingerprints[paper_id]}
     return retained, fresh
 
 
 def membership_payload(papers: list, decisions: dict[str, str], today: date, window,
                        *, fresh_ids: set[str]) -> dict:
     matched = []
+    preliminary = []
     years = Counter()
     recent7 = recent30 = today_count = today_total = 0
     priority_total = priority_classified = 0
@@ -189,9 +193,11 @@ def membership_payload(papers: list, decisions: dict[str, str], today: date, win
         if in_priority and fresh:
             priority_classified += 1
         decision = decisions.get(paper.id)
-        if not decision or not decision.startswith("+"):
+        if not decision or decision[0] not in "+kts":
             continue
         matched.append(paper.id)
+        if decision[0] != "+":
+            preliminary.append(paper.id)
         if in_window and fresh:
             window_members.append((paper.id, day.isoformat(), decision))
         if paper.year is not None:
@@ -204,10 +210,11 @@ def membership_payload(papers: list, decisions: dict[str, str], today: date, win
                 today_count += 1
     return {
         "paper_ids": sorted(matched),
+        "preliminary_ids": sorted(preliminary),
         "total": len(matched),
         "classified": len(decisions),
         "fresh_classified": len(fresh_ids),
-        "refreshing": len(decisions) - len(fresh_ids),
+        "refreshing": sum(d[0] in "+-" and pid not in fresh_ids for pid, d in decisions.items()),
         "corpus_total": len(papers),
         "priority_start": priority_start.isoformat(),
         "priority_complete": priority_classified == priority_total,
@@ -227,7 +234,17 @@ def membership_payload(papers: list, decisions: dict[str, str], today: date, win
 
 
 def _direction_batches(works: list[DirectionWork], papers: list):
-    pending = deque((work, iter(papers)) for work in works)
+    def prioritized(work):
+        # Review visible candidates first within each date window.
+        for visible in (True, False):
+            for paper in papers:
+                if paper.id in work.fresh_ids:
+                    continue
+                value = work.decisions.get(paper.id)
+                if bool(value and value[0] in "kts+-") == visible:
+                    yield paper
+
+    pending = deque((work, prioritized(work)) for work in works)
     while pending:
         work, remaining = pending.popleft()
         if work.superseded:
@@ -249,6 +266,7 @@ async def update_memberships(store, directions: list[dict], papers: list, window
                              time_budget: float = TIME_BUDGET_SECONDS,
                              concurrency: int | None = None,
                              request_interval: float = 0,
+                             screening_cache: str | None = None,
                              priority_only: bool = False) -> tuple[dict, Counter]:
     """Return memberships confirmed by Supabase and counters without private identifiers."""
     stats = Counter(scopes=len(directions))
@@ -287,6 +305,7 @@ async def update_memberships(store, directions: list[dict], papers: list, window
         offset = int(now.timestamp()) // (30 * 60) % len(works)
         works = works[offset:] + works[:offset]
 
+    deferred = object()
     next_request_at = loop.time()
 
     async def request(work, batch):
@@ -297,13 +316,13 @@ async def update_memberships(store, directions: list[dict], papers: list, window
                 current = loop.time()
                 scheduled = max(current, next_request_at)
                 if scheduled >= deadline:
-                    return {}
+                    return {} if attempt else deferred
                 next_request_at = scheduled + request_interval
                 if scheduled > current:
                     await asyncio.sleep(scheduled - current)
             remaining = deadline - loop.time()
             if remaining <= 0 or stats["requests"] >= max_requests:
-                return {}
+                return {} if attempt else deferred
             stats["requests"] += 1
             try:
                 reply = await asyncio.wait_for(classify(prompt), min(remaining, REQUEST_TIMEOUT_SECONDS))
@@ -375,6 +394,47 @@ async def update_memberships(store, directions: list[dict], papers: list, window
         work.published = True
         return payload
 
+    if screening_cache and works:
+        # k = literal preview, t = literal hit after scoring, s = semantic preview,
+        # u = uncertain, n = low similarity. Only GLM writes + or -.
+        candidates = set()
+        for work in works:
+            unseen = [p for p in sorted_papers if p.id not in work.decisions]
+            for pid in research_screening.keyword_hits(work.direction, unseen):
+                work.decisions[pid] = "k" + fingerprints[pid]
+            candidates.update(p.id for p in unseen)
+            candidates.update(pid for pid, value in work.decisions.items() if value.startswith("k"))
+            if unseen:
+                publish_snapshot(work)
+        if candidates:
+            pending = [p for p in sorted_papers if p.id in candidates]
+            directions_to_score = [work.direction for work in works]
+            try:
+                scores = research_screening.screen(
+                    pending, directions_to_score, fingerprints, screening_cache,
+                    time.monotonic() + min(240, time_budget / 2),
+                )
+                for pid, row in scores:
+                    for work, score in zip(works, row, strict=True):
+                        old = work.decisions.get(pid)
+                        if old and not old.startswith("k"):
+                            continue
+                        if old:
+                            sign = "t"
+                        elif score >= research_screening.DISPLAY_THRESHOLD:
+                            sign = "s"
+                        elif score < research_screening.REVIEW_THRESHOLD and work.direction["name"].isascii():
+                            sign = "n"
+                            work.fresh_ids.add(pid)
+                        else:
+                            sign = "u"
+                        work.decisions[pid] = sign + fingerprints[pid]
+                        stats["screened"] += 1
+            except Exception as error:
+                print(f"Semantic screening unavailable ({type(error).__name__}), continuing with GLM.")
+            for work in works:
+                publish_snapshot(work)
+
     failed_streak = completed_batches = 0
     stopped = False
     stages = (priority,) if priority_only else (priority, recent, history)
@@ -386,6 +446,9 @@ async def update_memberships(store, directions: list[dict], papers: list, window
                 break
             results = await asyncio.gather(*(request(work, batch) for work, batch in wave))
             for (work, batch), result in zip(wave, results):
+                if result is deferred:
+                    stopped = True
+                    continue
                 if not result:
                     stats["failed_batches"] += 1
                     failed_streak += 1

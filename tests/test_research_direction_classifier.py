@@ -67,6 +67,52 @@ async def memberships(store, papers, classify, *, direction=DIRECTION, **limits)
 
 
 class DirectionClassifierTest(unittest.IsolatedAsyncioTestCase):
+    async def test_screening_keeps_glm_decisions_and_promotes_or_removes_previews(self):
+        papers = [make_paper(f"2612.{i:05}", title, "2026-12-11") for i, title in enumerate([
+            "Old positive", "Medical false positive", "Clinical AI", "Mammography", "Quantum physics",
+        ])]
+        first = Store()
+        async def initial(prompt):
+            return [{"index": row["index"], "match": row["title"] == "Old positive"}
+                    for row in prompt_data(prompt)["papers"]]
+
+        await memberships(first, papers[:2], initial)
+        original = cached_row(first.membership_writes[-1])
+        second = Store({DIRECTION["id"]: original})
+        scores = [(papers[i].id, [score]) for i, score in [(2, .2), (3, .65), (4, .3)]]
+        with patch.object(classifier.research_screening, "screen", return_value=scores) as screen:
+            saved, _ = await memberships(second, papers, AsyncMock(), screening_cache="test", max_requests=0)
+        self.assertEqual({p.id for p in screen.call_args.args[0]}, {p.id for p in papers[2:]})
+        self.assertEqual(second.membership_writes[0]["p_payload"]["preliminary_ids"], [papers[2].id])
+        preview = saved[DIRECTION["id"]]
+        self.assertEqual(preview["preliminary_ids"], [papers[2].id, papers[3].id])
+        self.assertEqual(preview["total"], 3)
+        self.assertFalse(preview["window_complete"])
+        cached = cached_row(second.membership_writes[-1])
+        for pid, value in original["decisions"].items():
+            self.assertEqual(cached["decisions"][pid], value)
+
+        async def review(prompt):
+            rows = prompt_data(prompt)["papers"]
+            self.assertEqual({r["title"] for r in rows}, {"Clinical AI", "Mammography"})
+            return [{"index": r["index"], "match": r["title"] == "Mammography"} for r in rows]
+
+        with patch.object(classifier.research_screening, "screen") as screen:
+            saved, _ = await memberships(Store({DIRECTION["id"]: cached}), papers, review, screening_cache="test")
+            screen.assert_not_called()
+        final = saved[DIRECTION["id"]]
+        self.assertEqual(final["paper_ids"], [papers[0].id, papers[3].id])
+        self.assertEqual(final["preliminary_ids"], [])
+        self.assertTrue(final["window_complete"])
+
+    async def test_unstarted_rate_limited_batch_stays_pending(self):
+        papers = [make_paper(f"2612.{i:05}", "Sample", "2026-12-11") for i in range(2)]
+        classify = AsyncMock(return_value=[{"index": 1, "match": True}])
+        with patch.object(classifier, "BATCH_SIZE", 1):
+            _, stats = await memberships(Store(), papers, classify, request_interval=60, time_budget=1)
+        self.assertEqual((stats["requests"], stats["failed_batches"], stats["pending"]), (1, 0, 1))
+
+
     async def test_model_uses_numbered_public_papers_with_optional_hints_and_no_ids(self):
         eligible = make_paper("2612.00001", "Learning to segment gliomas", "2026-12-10",
                               "We benchmark tumor boundaries in preoperative scans.")

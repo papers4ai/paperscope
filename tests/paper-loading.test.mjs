@@ -151,6 +151,23 @@ test("semantic directions wait for classification and use its accepted papers an
   assert.equal(updates.at(-1).todayCounts.robotics, 1);
 });
 
+test("new directions show a labeled local preview until the first saved decision", async () => {
+  const membership = { status: "pending", data: null };
+  const hit = { id: "2612.12345", title: "A robot study", published: "2026-12-12" };
+  const { select, box, updates, results, archive } = openPersonalFeed({
+    preview: [], membership, recentPreview: [hit], archiveRows: [],
+  });
+  await select("robotics");
+  assert.equal(archive.loads, 0);
+  assert.deepEqual(results.at(-1), [hit.id]);
+  assert.equal(updates.at(-1).membershipStatuses.robotics, "preview");
+  membership.status = "ready";
+  membership.matches = () => false;
+  membership.data = { total: 0, years: [] };
+  await box.reload({ preservePage: true });
+  assert.deepEqual(results.at(-1), []);
+});
+
 test("confirmed recent matches appear before the archive is needed", async () => {
   const accepted = { id: "accepted", title: "Mammography screening", published: "2026-12-12" };
   const previous = { id: "older", title: "Early diagnosis", published: "2026-03-01" };

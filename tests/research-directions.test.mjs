@@ -253,11 +253,13 @@ test("membership requests use current user auth and honor coverage and canonical
   assert.equal(requests, 1);
 
   response = [{ ...matching, generated_at: "2026-12-12T01:00:00.123456+00:00",
-    payload: { ...matching.payload, corpus_total: 10 } }];
+    payload: { ...matching.payload, corpus_total: 10, preliminary_ids: ["2612.12345"] } }];
   await membership.revalidate({ force: true });
   const partial = membership.get(semantic.id);
   assert.equal(partial.status, "partial");
   assert.equal(partial.data.today_total, 2);
+  assert.equal(partial.isPreliminary("2612.12345v2"), true);
+  assert.equal(partial.isPreliminary("2612.88888"), false);
   assert.equal(partial.matches("https://arxiv.org/pdf/2612.12345v3.pdf"), true);
   assert.equal(partial.matches({ id: "2612.12345", _isCurated: true }), false);
   assert.equal(partial.matches({ id: "arXiv:2612.12345v2", _isCurated: true }), true);

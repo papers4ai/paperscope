@@ -24,6 +24,8 @@ const COPY = {
     classificationError: "Could not load AI classification results.",
     topicLoading: "Loading AI matches",
     topicPending: "Waiting for AI matching",
+    topicPreview: "Recent keyword preview",
+    topicPreliminary: "Includes preliminary matches",
     topicPartial: "AI matching in progress",
     topicBackfilling: "Backfilling history",
     topicError: "AI matches unavailable",
@@ -57,6 +59,8 @@ const COPY = {
     classificationError: "无法加载 AI 归类结果。",
     topicLoading: "正在加载 AI 匹配结果",
     topicPending: "等待 AI 匹配",
+    topicPreview: "近期关键词初筛",
+    topicPreliminary: "含初筛结果",
     topicPartial: "AI 匹配进行中",
     topicBackfilling: "正在补齐历史",
     topicError: "AI 匹配结果暂不可用",
@@ -80,7 +84,7 @@ const LOGO_TONES = new Map([
   ["brain", "indigo"], ["orbit", "indigo"], ["network", "indigo"],
 ]);
 const TOPIC_STATUS = {
-  loading: "topicLoading", pending: "topicPending", partial: "topicPartial",
+  preview: "topicPreview", preliminary: "topicPreliminary", loading: "topicLoading", pending: "topicPending", partial: "topicPartial",
   backfilling: "topicBackfilling", error: "topicError", history: "topicHistory",
 };
 const BEIJING_DATE = new Intl.DateTimeFormat("en", {
@@ -325,7 +329,7 @@ export function createPersonalDashboard({
     const breakdown = years.map(year => {
       const counts = series.map(({ direction, years: directionYears }) => {
         const status = membershipStatuses[direction.id];
-        const count = directionYears.get(year) ?? (status === "partial" || status === "backfilling" ? null : 0);
+        const count = directionYears.get(year) ?? (status === "preview" || status === "preliminary" || status === "partial" || status === "backfilling" ? null : 0);
         return { direction, count };
       });
       return { year, counts, total: counts.reduce((sum, { count }) => sum + (count ?? 0), 0) };
@@ -442,7 +446,11 @@ export function createPersonalDashboard({
     let notice = strings[scope.status] ?? "";
     if (scope.status === "loading" && scope.metrics) notice = strings.loadingWithMetrics;
     const coverage = scope.coverage;
-    if (coverage?.refreshing > 0) {
+    if (coverage?.preliminary_ids?.length) {
+      const count = format(coverage.preliminary_ids.length);
+      notice = locale === "zh" ? `该方向含 ${count} 篇初筛结果，等待大模型复核。`
+        : `${count} preliminary matches in this direction await model review.`;
+    } else if (coverage?.refreshing > 0) {
       notice = strings.refreshingMatches.replace("{count}", format(coverage.refreshing));
     } else if (scope.status === "classifying" && isCount(coverage?.priority_classified) && coverage.priority_total > 0) {
       notice = strings.classifyingRecentProgress.replace("{classified}", format(coverage.priority_classified))
