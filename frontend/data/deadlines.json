@@ -1,25 +1,8 @@
 {
-  "generated": "2026-12-13T11:44:55Z",
+  "generated": "2026-12-14T03:17:12Z",
   "source": "https://ccfddl.github.io/conference/allconf.yml",
-  "total": 316,
+  "total": 318,
   "conferences": [
-    {
-      "id": "rv26_20260616",
-      "title": "RV",
-      "full_name": "International Conference on Runtime Verification",
-      "sub": "SE",
-      "sub_name": "Software Engineering",
-      "ccf": "C",
-      "core": "B",
-      "year": 2026,
-      "deadline": "2026-06-16T23:59:59+0000",
-      "abstract_deadline": null,
-      "timezone": "AoE",
-      "date": "October 6-9, 2026",
-      "place": "Kingston, Canada",
-      "link": "https://rv2026.smithengineering.queensu.ca/",
-      "comment": ""
-    },
     {
       "id": "fpt2026_20260619",
       "title": "FPT",
@@ -3455,23 +3438,6 @@
       "comment": "Round 2"
     },
     {
-      "id": "ets2027_20261215",
-      "title": "ETS",
-      "full_name": "IEEE European Test Symposium",
-      "sub": "DS",
-      "sub_name": "Computer Architecture",
-      "ccf": "C",
-      "core": "B",
-      "year": 2027,
-      "deadline": "2026-12-15T23:59:59+0000",
-      "abstract_deadline": "2026-12-08T23:59:59+0000",
-      "timezone": "AoE",
-      "date": "May 24-28, 2027",
-      "place": "London, UK",
-      "link": "https://www.ets2027.co.uk/",
-      "comment": "Regular papers; official CFP dates. Clock 23:59:59 and timezone AoE are repository defaults, not published cutoff precision."
-    },
-    {
       "id": "ftc27_20261215",
       "title": "FTC",
       "full_name": "Future Technologies Conference",
@@ -3606,6 +3572,23 @@
       "place": "Singapore",
       "link": "https://gmp-conference-2027.github.io/gmp2027/",
       "comment": ""
+    },
+    {
+      "id": "ets2027_20261222",
+      "title": "ETS",
+      "full_name": "IEEE European Test Symposium",
+      "sub": "DS",
+      "sub_name": "Computer Architecture",
+      "ccf": "C",
+      "core": "B",
+      "year": 2027,
+      "deadline": "2026-12-22T23:59:59+0000",
+      "abstract_deadline": "2026-12-15T23:59:59+0000",
+      "timezone": "AoE",
+      "date": "May 24-28, 2027",
+      "place": "London, UK",
+      "link": "https://www.ets2027.co.uk/",
+      "comment": "Regular papers; official CFP dates. Clock 23:59:59 and timezone AoE are repository defaults, not published cutoff precision."
     },
     {
       "id": "secon27_20261222",
@@ -4917,6 +4900,23 @@
       "comment": ""
     },
     {
+      "id": "ecmlpkdd2027_20270312",
+      "title": "ECML-PKDD",
+      "full_name": "European Conference on Machine Learning and 25th Principles and Practice of Knowledge Discovery in Databases",
+      "sub": "DB",
+      "sub_name": "Database / Data Mining",
+      "ccf": "B",
+      "core": "A",
+      "year": 2027,
+      "deadline": "2027-03-12T23:59:59+0000",
+      "abstract_deadline": "2027-03-05T23:59:59+0000",
+      "timezone": "AoE",
+      "date": "August 30 - September 3, 2027",
+      "place": "Eindhoven, The Netherlands",
+      "link": "https://ecmlpkdd.org/2027/",
+      "comment": "Research track"
+    },
+    {
       "id": "icic27_20270315",
       "title": "ICIC",
       "full_name": "International Conference on Intelligent Computing",
@@ -4932,6 +4932,23 @@
       "place": "Jinan, China",
       "link": "http://ic-icc.cn/2027/index.php",
       "comment": "Regular papers; rebuttal notification April 15, 2027"
+    },
+    {
+      "id": "icann2027_20270316",
+      "title": "ICANN",
+      "full_name": "International Conference on Artificial Neural Networks",
+      "sub": "AI",
+      "sub_name": "Artificial Intelligence",
+      "ccf": "C",
+      "core": "C",
+      "year": 2027,
+      "deadline": "2027-03-16T23:59:59+0000",
+      "abstract_deadline": null,
+      "timezone": "AoE",
+      "date": "August 24-27, 2027",
+      "place": "Linköping, Sweden",
+      "link": "https://e-nns.org/icann2027/",
+      "comment": ""
     },
     {
       "id": "fast28_20270316",
@@ -5085,6 +5102,23 @@
       "place": "Prague, Czechia",
       "link": "https://2027.splashcon.org/track/splashoopsla2027",
       "comment": "Submission Deadline Round 2"
+    },
+    {
+      "id": "recsys27_20270408",
+      "title": "RecSys",
+      "full_name": "ACM Conference on Recommender Systems",
+      "sub": "DB",
+      "sub_name": "Database / Data Mining",
+      "ccf": "B",
+      "core": "A",
+      "year": 2027,
+      "deadline": "2027-04-08T23:59:59+0000",
+      "abstract_deadline": "2027-04-01T23:59:59+0000",
+      "timezone": "AoE",
+      "date": "August 23-27, 2027",
+      "place": "Honolulu, O‘ahu, Hawaii, USA",
+      "link": "https://recsys.acm.org/recsys27/",
+      "comment": ""
     },
     {
       "id": "ijcb2027_20270409",
