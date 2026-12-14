@@ -1,7 +1,7 @@
 {
-  "generated": "2026-12-14T03:17:12Z",
+  "generated": "2026-12-14T20:26:30Z",
   "source": "https://ccfddl.github.io/conference/allconf.yml",
-  "total": 318,
+  "total": 319,
   "conferences": [
     {
       "id": "fpt2026_20260619",
@@ -4693,6 +4693,23 @@
       "date": "September 26 - October 1, 2027",
       "place": "Nijmegen, Netherlands",
       "link": "https://icfp27.sigplan.org/",
+      "comment": ""
+    },
+    {
+      "id": "uai27_20270226",
+      "title": "UAI",
+      "full_name": "Conference on Uncertainty in Artificial Intelligence",
+      "sub": "AI",
+      "sub_name": "Artificial Intelligence",
+      "ccf": "B",
+      "core": "A",
+      "year": 2027,
+      "deadline": "2027-02-26T23:59:59+0000",
+      "abstract_deadline": null,
+      "timezone": "AoE",
+      "date": "August 17-19, 2027",
+      "place": "Toronto, Canada",
+      "link": "https://www.auai.org/uai2027/",
       "comment": ""
     },
     {
