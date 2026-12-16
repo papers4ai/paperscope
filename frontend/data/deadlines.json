@@ -1,7 +1,7 @@
 {
-  "generated": "2026-12-16T09:06:44Z",
+  "generated": "2026-12-16T20:47:48Z",
   "source": "https://ccfddl.github.io/conference/allconf.yml",
-  "total": 321,
+  "total": 322,
   "conferences": [
     {
       "id": "fpt2026_20260619",
@@ -3030,6 +3030,23 @@
       "comment": ""
     },
     {
+      "id": "cvc27_20261201",
+      "title": "CVC",
+      "full_name": "Computer Vision Conference",
+      "sub": "AI",
+      "sub_name": "Artificial Intelligence",
+      "ccf": "N",
+      "core": "",
+      "year": 2027,
+      "deadline": "2026-12-01T23:59:59+0000",
+      "abstract_deadline": null,
+      "timezone": "AoE",
+      "date": "April 15-16, 2027",
+      "place": "Amsterdam, Netherlands",
+      "link": "https://saiconference.com/CVC",
+      "comment": "Round 2"
+    },
+    {
       "id": "wowmom27_20261201",
       "title": "WoWMoM",
       "full_name": "IEEE International Symposium on a World of Wireless, Mobile and Multimedia Networks",
@@ -3402,23 +3419,6 @@
       "place": "Columbia, SC, USA",
       "link": "https://icaps27.icaps-conference.org/",
       "comment": ""
-    },
-    {
-      "id": "cvc27_20261215",
-      "title": "CVC",
-      "full_name": "Computer Vision Conference",
-      "sub": "AI",
-      "sub_name": "Artificial Intelligence",
-      "ccf": "N",
-      "core": "",
-      "year": 2027,
-      "deadline": "2026-12-15T23:59:59+0000",
-      "abstract_deadline": null,
-      "timezone": "AoE",
-      "date": "April 15-16, 2027",
-      "place": "Amsterdam, Netherlands",
-      "link": "https://saiconference.com/CVC",
-      "comment": "Round 2"
     },
     {
       "id": "intellisys27_20261215",
@@ -3844,6 +3844,23 @@
       "place": "Copenhagen, Denmark",
       "link": "https://www.iscb.org/ismbeccb2027/",
       "comment": "Proceedings; conditional acceptance: March 2, 2027; revised papers due: March 18, 2027, 23:59 AoE; no extensions to submission or revision deadlines"
+    },
+    {
+      "id": "cvc27_20270115",
+      "title": "CVC",
+      "full_name": "Computer Vision Conference",
+      "sub": "AI",
+      "sub_name": "Artificial Intelligence",
+      "ccf": "N",
+      "core": "",
+      "year": 2027,
+      "deadline": "2027-01-15T23:59:59+0000",
+      "abstract_deadline": null,
+      "timezone": "AoE",
+      "date": "April 15-16, 2027",
+      "place": "Amsterdam, Netherlands",
+      "link": "https://saiconference.com/CVC",
+      "comment": "Late Breaking Round"
     },
     {
       "id": "icwsm2027_20270115",
