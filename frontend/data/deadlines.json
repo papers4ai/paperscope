@@ -1,25 +1,8 @@
 {
-  "generated": "2026-12-16T20:47:48Z",
+  "generated": "2026-12-17T04:42:41Z",
   "source": "https://ccfddl.github.io/conference/allconf.yml",
-  "total": 322,
+  "total": 321,
   "conferences": [
-    {
-      "id": "fpt2026_20260619",
-      "title": "FPT",
-      "full_name": "International Conference on Field Programmable Technology",
-      "sub": "DS",
-      "sub_name": "Computer Architecture",
-      "ccf": "C",
-      "core": "N",
-      "year": 2026,
-      "deadline": "2026-06-19T23:59:59+0000",
-      "abstract_deadline": "2026-06-19T23:59:59+0000",
-      "timezone": "AoE",
-      "date": "December 8-10, 2026",
-      "place": "Honolulu, Hawaii, USA",
-      "link": "https://fpt2026.uark.edu",
-      "comment": "Conference track"
-    },
     {
       "id": "acml26_20260620",
       "title": "ACML",
