@@ -1,7 +1,7 @@
 {
-  "generated": "2026-12-17T14:52:37Z",
+  "generated": "2026-12-17T20:17:44Z",
   "source": "https://ccfddl.github.io/conference/allconf.yml",
-  "total": 321,
+  "total": 324,
   "conferences": [
     {
       "id": "acml26_20260620",
@@ -19,23 +19,6 @@
       "place": "Melbourne, Australia",
       "link": "https://www.acml-conf.org/2026/",
       "comment": "Journal Track"
-    },
-    {
-      "id": "nlpcc2026_20260620",
-      "title": "NLPCC",
-      "full_name": "CCF International Conference on Natural Language Processing and Chinese Computing",
-      "sub": "AI",
-      "sub_name": "Artificial Intelligence",
-      "ccf": "C",
-      "core": "N",
-      "year": 2026,
-      "deadline": "2026-06-20T23:59:59+0800",
-      "abstract_deadline": null,
-      "timezone": "UTC+8",
-      "date": "November 4-5, 2026",
-      "place": "Macau, China",
-      "link": "http://tcci.ccf.org.cn/conference/2026/",
-      "comment": "Notification expected to be unchanged"
     },
     {
       "id": "aplas26_20260622",
@@ -3914,6 +3897,23 @@
       "comment": "Schedule for TCHES Volume 2027/3"
     },
     {
+      "id": "sigmod28_20270117",
+      "title": "SIGMOD",
+      "full_name": "ACM Conference on Management of Data",
+      "sub": "DB",
+      "sub_name": "Database / Data Mining",
+      "ccf": "A",
+      "core": "A*",
+      "year": 2028,
+      "deadline": "2027-01-17T23:59:59+0000",
+      "abstract_deadline": "2027-01-10T23:59:59+0000",
+      "timezone": "AoE",
+      "date": "June 17-23, 2028",
+      "place": "Seoul, South Korea",
+      "link": "https://2028.sigmod.org/",
+      "comment": "round 1"
+    },
+    {
       "id": "fccm27_20270117",
       "title": "FCCM",
       "full_name": "IEEE Symposium on Field-Programmable Custom Computing Machines",
@@ -5223,6 +5223,23 @@
       "comment": "Full Paper Submission deadline (Cycle 2)"
     },
     {
+      "id": "sigmod28_20270417",
+      "title": "SIGMOD",
+      "full_name": "ACM Conference on Management of Data",
+      "sub": "DB",
+      "sub_name": "Database / Data Mining",
+      "ccf": "A",
+      "core": "A*",
+      "year": 2028,
+      "deadline": "2027-04-17T23:59:59+0000",
+      "abstract_deadline": "2027-04-10T23:59:59+0000",
+      "timezone": "AoE",
+      "date": "June 17-23, 2028",
+      "place": "Seoul, South Korea",
+      "link": "https://2028.sigmod.org/",
+      "comment": "round 2"
+    },
+    {
       "id": "ccs27_20270419",
       "title": "CCS",
       "full_name": "ACM Conference on Computer and Communications Security",
@@ -5444,6 +5461,23 @@
       "comment": ""
     },
     {
+      "id": "sigmod28_20270717",
+      "title": "SIGMOD",
+      "full_name": "ACM Conference on Management of Data",
+      "sub": "DB",
+      "sub_name": "Database / Data Mining",
+      "ccf": "A",
+      "core": "A*",
+      "year": 2028,
+      "deadline": "2027-07-17T23:59:59+0000",
+      "abstract_deadline": "2027-07-10T23:59:59+0000",
+      "timezone": "AoE",
+      "date": "June 17-23, 2028",
+      "place": "Seoul, South Korea",
+      "link": "https://2028.sigmod.org/",
+      "comment": "round 3"
+    },
+    {
       "id": "fast28_20270907",
       "title": "FAST",
       "full_name": "USENIX Conference on File and Storage Technologies",
@@ -5459,6 +5493,23 @@
       "place": "Seattle, WA, USA",
       "link": "https://www.usenix.org/conference/fast28",
       "comment": "Fall deadline; USENIX preliminary CFP"
+    },
+    {
+      "id": "sigmod28_20271017",
+      "title": "SIGMOD",
+      "full_name": "ACM Conference on Management of Data",
+      "sub": "DB",
+      "sub_name": "Database / Data Mining",
+      "ccf": "A",
+      "core": "A*",
+      "year": 2028,
+      "deadline": "2027-10-17T23:59:59+0000",
+      "abstract_deadline": "2027-10-10T23:59:59+0000",
+      "timezone": "AoE",
+      "date": "June 17-23, 2028",
+      "place": "Seoul, South Korea",
+      "link": "https://2028.sigmod.org/",
+      "comment": "round 4"
     }
   ]
 }
