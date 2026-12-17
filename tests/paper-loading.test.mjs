@@ -127,7 +127,7 @@ test("paper list opens the preview and waits for an archive action", async () =>
   assert.equal(element("#paper-preview").hidden, true);
 });
 
-test("semantic directions wait for classification and use its accepted papers and counts", async () => {
+test("saved decisions supersede automatic archive keyword matches", async () => {
   const membership = { status: "pending", data: null, matches: row => row.id === "accepted" };
   const { select, box, archive, results, updates } = openPersonalFeed({
     preview: [], membership,
@@ -136,10 +136,10 @@ test("semantic directions wait for classification and use its accepted papers an
     publishedStats: { total: 2, years: [{ year: 2026, count: 2 }], recent_by_date: { "2026-12-12": 2 } },
   });
   await select("robotics");
-  assert.equal(archive.loads, 0);
-  assert.equal(updates.at(-1).metrics, null);
+  assert.equal(archive.loads, 1);
+  assert.deepEqual(results.at(-1), ["rejected"]);
   assert.equal(updates.at(-1).status, "classifying");
-  assert.equal(updates.at(-1).counts.robotics, undefined);
+  assert.equal(updates.at(-1).counts.robotics, 1);
 
   membership.status = "partial";
   membership.data = { total: 1, years: [{ year: 2026, count: 1 }],
@@ -155,10 +155,10 @@ test("new directions show a labeled local preview until the first saved decision
   const membership = { status: "pending", data: null };
   const hit = { id: "2612.12345", title: "A robot study", published: "2026-12-12" };
   const { select, box, updates, results, archive } = openPersonalFeed({
-    preview: [], membership, recentPreview: [hit], archiveRows: [],
+    preview: [], membership, recentPreview: [hit], archiveRows: [hit],
   });
   await select("robotics");
-  assert.equal(archive.loads, 0);
+  assert.equal(archive.loads, 1);
   assert.deepEqual(results.at(-1), [hit.id]);
   assert.equal(updates.at(-1).membershipStatuses.robotics, "preview");
   membership.status = "ready";
@@ -168,18 +168,16 @@ test("new directions show a labeled local preview until the first saved decision
   assert.deepEqual(results.at(-1), []);
 });
 
-test("keyword preview expands even with no recent hits and can search the archive", async () => {
+test("keyword preview automatically searches all years even with no recent hits", async () => {
   const older = { id: "2611.00001", title: "A robot study", published: "2026-11-10" };
   const historical = { id: "2401.00001", title: "Older robot study", published: "2024-01-10" };
-  const { select, element, results, updates, box } = openPersonalFeed({
+  const { select, element, results, updates, archive } = openPersonalFeed({
     preview: [older], recentPreview: [], archiveRows: [older, historical],
     membership: { status: "pending", data: null },
   });
   await select("robotics");
-  assert.deepEqual(results.at(-1), [older.id]);
-  assert.equal(updates.at(-1).counts.robotics, 1);
-  element("#paper-load-history").dispatchEvent(new Event("click"));
-  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(results[0], [older.id]);
+  assert.equal(archive.loads, 1);
   assert.deepEqual(results.at(-1), [older.id, historical.id]);
   assert.equal(updates.at(-1).counts.robotics, 2);
   assert.equal(element("#paper-preview").hidden, true);

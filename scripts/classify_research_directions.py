@@ -399,12 +399,18 @@ async def update_memberships(store, directions: list[dict], papers: list, window
         # u = uncertain, n = low similarity. Only GLM writes + or -.
         candidates = set()
         for work in works:
-            unseen = [p for p in sorted_papers if p.id not in work.decisions]
-            for pid in research_screening.keyword_hits(work.direction, unseen):
-                work.decisions[pid] = "k" + fingerprints[pid]
-            candidates.update(p.id for p in unseen)
+            # Recheck older embedding-only decisions under the browser's keyword rules.
+            # A signed GLM decision always takes precedence, including a negative one.
+            eligible = (p for p in sorted_papers if work.decisions.get(p.id, "u")[0] in "un")
+            hits = research_screening.keyword_hits(work.direction, eligible)
+            for pid in hits:
+                sign = "t" if pid in work.decisions else "k"
+                work.decisions[pid] = sign + fingerprints[pid]
+                work.fresh_ids.discard(pid)
+            unseen = set(fingerprints).difference(work.decisions)
+            candidates.update(unseen)
             candidates.update(pid for pid, value in work.decisions.items() if value.startswith("k"))
-            if unseen:
+            if unseen or hits:
                 publish_snapshot(work)
         if candidates:
             pending = [p for p in sorted_papers if p.id in candidates]

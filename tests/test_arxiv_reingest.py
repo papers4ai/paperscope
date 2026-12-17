@@ -1,4 +1,8 @@
 import io
+import os
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from contextlib import redirect_stdout
 from types import SimpleNamespace
@@ -22,6 +26,27 @@ def make_candidate(pid, title="An architecture for prediction"):
 
 
 class ArxivDailyReingestTests(unittest.IsolatedAsyncioTestCase):
+    async def test_public_snapshot_precedes_database_lookup_and_can_be_exported(self):
+        from scripts import export_papers
+        item = make_candidate("arxiv:2612.12345", "Medical imaging with MRI for cancer diagnosis")
+        item.update(published_at="2026-12-17", year=2026)
+        with TemporaryDirectory() as directory:
+            snapshot = Path(directory) / "snapshot.json"
+            with patch.dict(os.environ, ARXIV_SNAPSHOT=str(snapshot)), \
+                    patch.object(arxiv_scraper, "fetch_by_categories", return_value=[item]), \
+                    patch.object(main, "fetch_existing_enrichment", side_effect=RuntimeError("offline")):
+                with self.assertRaisesRegex(RuntimeError, "offline"):
+                    await main.cmd_arxiv_daily()
+            self.assertEqual(json.loads(snapshot.read_text()), [item])
+            with patch.object(export_papers, "DATA_DIR", directory), \
+                    patch.object(export_papers, "META", str(Path(directory) / "meta.json")), \
+                    patch("sys.argv", ["export_papers", "--snapshot", str(snapshot)]), \
+                    patch("subprocess.run"), patch.object(supabase_client, "get_client", side_effect=AssertionError):
+                self.assertEqual(export_papers.main(), 0)
+                self.assertEqual(export_papers.main(), 0)
+                rows = json.loads((Path(directory) / "papers_2026.json").read_text())
+                self.assertEqual([r["id"] for r in rows], ["2612.12345"])
+
     async def test_overlap_preserves_existing_enrichment_and_fills_missing_fields(self):
         complete = {
             "id": "complete",

@@ -1,5 +1,5 @@
 """Screen public papers locally. Only public paper vectors enter the Actions cache."""
-import re
+import unicodedata
 import sqlite3
 import time
 from contextlib import closing
@@ -13,11 +13,11 @@ DISPLAY_THRESHOLD = 0.60
 
 def keyword_hits(direction, papers):
     terms = [direction["name"], *(direction.get("keywords") or [])]
-    patterns = [re.escape(" ".join(term.lower().split())) for term in terms if term.strip()]
-    if not patterns:
-        return set()
-    pattern = re.compile(r"(?<!\w)(?:" + "|".join(patterns) + r")(?!\w)")
-    return {p.id for p in papers if pattern.search(p.normalized_title) or pattern.search(p.normalized_abstract)}
+    # Same normalized literal substring matching as the browser's createDirectionMatcher.
+    keys = {" ".join(unicodedata.normalize("NFKC", term).lower().split()) for term in terms}
+    keys.discard("")
+    return {p.id for p in papers
+            if any(key in p.normalized_title or key in p.normalized_abstract for key in keys)}
 
 
 def screen(papers, directions, fingerprints, cache_dir, deadline):

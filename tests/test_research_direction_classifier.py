@@ -105,6 +105,17 @@ class DirectionClassifierTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(final["preliminary_ids"], [])
         self.assertTrue(final["window_complete"])
 
+    async def test_historical_keyword_hits_reopen_vector_exclusions_but_respect_glm(self):
+        papers = [make_paper(f"2301.{i:05}", "Biomedical imaging", "2023-01-02") for i in range(4)]
+        decisions = {p.id: sign + classifier.paper_fingerprint(p) for p, sign in zip(papers, "nu-+")}
+        cached = {"model_key": MODEL_KEY, "direction_updated_at": DIRECTION["updated_at"],
+                  "decisions": decisions}
+        store = Store({DIRECTION["id"]: cached})
+        saved, _ = await memberships(store, papers, AsyncMock(), screening_cache="test", max_requests=0)
+        self.assertEqual(saved[DIRECTION["id"]]["preliminary_ids"], [p.id for p in papers[:2]])
+        self.assertEqual(saved[DIRECTION["id"]]["paper_ids"], [papers[i].id for i in (0, 1, 3)])
+        self.assertEqual(saved[DIRECTION["id"]]["fresh_classified"], 2)
+
     async def test_unstarted_rate_limited_batch_stays_pending(self):
         papers = [make_paper(f"2612.{i:05}", "Sample", "2026-12-11") for i in range(2)]
         classify = AsyncMock(return_value=[{"index": 1, "match": True}])

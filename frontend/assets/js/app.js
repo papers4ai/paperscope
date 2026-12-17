@@ -464,8 +464,10 @@ function _dedupeById(arr) {
   });
 }
 
-const fetchPaperShard = createPaperShardFetcher((path) =>
-  fetchData(path, { signal: AbortSignal.timeout(30000) }));
+function newShardFetcher() {
+  return createPaperShardFetcher(path => fetchData(path, { signal: AbortSignal.timeout(30000) }));
+}
+let fetchPaperShard = newShardFetcher();
 const yearlyOrder = () => [...availableYears].sort((a, b) => b - a);
 
 function planPaperYears(years, pathsForYear) {
@@ -514,7 +516,9 @@ async function loadPaperPreview(key) {
   const filename = index?.previews?.[key];
   if (!filename) return null;
   try {
-    const papers = await fetchPaperShard("data/" + filename);
+    const fetcher = fetchPaperShard;
+    const papers = await fetcher("data/" + filename);
+    if (fetcher !== fetchPaperShard) return null;
     const normalize = key.startsWith("feed") ? normalizePaper : normalizeCurated;
     const rows = _dedupeById(papers.filter(p => p?.id).map(normalize));
     paperPreviewCache.set(key, rows);
@@ -1353,53 +1357,49 @@ async function reload({ preservePage = false } = {}) {
     if (saved?.status === "pending" && direction && state.mode === "feed") {
       const matches = createDirectionMatcher([direction.name, ...direction.keywords]);
       const current = () => isCurrent() && saved === researchMemberships.get(direction.id);
-      const showPreview = (rows, label, status = "classifying") => {
+      const history = getFeedCollection();
+      activePaperCollection = history;
+      const showPreview = (rows, status, label) => {
         if (!current()) return;
         const hits = rows.filter(matches);
         const data = { ...summarizePaperScope(hits), preliminary_ids: hits.map(row => row.id) };
         const local = { status: "partial", matches, data, isPreliminary: matches, localPreview: true };
         pendingPreviews.set(saved, local);
         const visible = filter(hits, local);
-        paperLoadStatus = status;
+        paperLoadStatus = status === "partial" ? "partial" : "classifying";
         render(visible);
-        setDashboardScope(filtered ? summarizePaperScope(visible) : data, status, filtered);
-        researchDirections.reportResults({ count: visible.length, status: "partial", semantic: true });
-        showPaperPreviewBanner(true);
-        $("#paper-preview-label").textContent = label;
+        setDashboardScope(filtered ? summarizePaperScope(visible) : data, paperLoadStatus, filtered);
+        researchDirections.reportResults({ count: visible.length, status: "partial", semantic: status !== "partial" });
+        if (status === "loading") showLoadingMoreBanner(label);
+        else removeLoadingMoreBanner();
       };
-      const zh = currentLang === "zh";
-      const recent = await loadPaperPreview("feed:recent");
-      if (!current()) return;
-      const fullArchive = openedHistory.has("feed") || state.year;
-      if (recent?.length && !fullArchive && !paperPreviewCache.has("feed:extended")) {
-        showPreview(recent, zh ? "正在扩展到近 90 天…" : "Searching the last 90 days…");
-      }
-      if (fullArchive) {
-        const history = getFeedCollection();
-        activePaperCollection = history;
-        const previewRows = [...(recent || []), ...(paperPreviewCache.get("feed:extended") || [])];
-        const updateHistory = ({ rows, status }) => {
-          if (!current()) return;
-          const loading = status === "loading";
-          const label = loading ? (zh ? "正在初筛历史论文…" : "Searching the archive…")
-            : (zh ? "部分历史论文加载失败" : "Some archive files failed to load");
-          showPreview(_dedupeById([...rows, ...previewRows]), label,
-            status === "partial" ? "partial" : "classifying");
-          $("#paper-preview").hidden = status === "ready" || loading;
-        };
-        await history.load(updateHistory);
-        updateHistory(history.getState());
+      const cached = history.getState();
+      if (cached.status === "ready") {
+        showPreview(cached.rows, "ready");
         return;
       }
-      const extended = await loadPaperPreview("feed:extended");
-      if (!current()) return;
-      if (recent?.length || extended?.length) {
-        const label = recent && extended ? (zh ? "近 90 天关键词初筛" : "Keyword matches from the last 90 days")
-          : (zh ? "部分近期论文初筛" : "Partial recent preview");
-        showPreview(_dedupeById([...(recent || []), ...(extended || [])]), label);
-        return;
+      let previewRows = cached.rows;
+      if (!previewRows.length) {
+        const recent = await loadPaperPreview("feed:recent");
+        if (!current()) return;
+        if (recent?.length) showPreview(recent, "loading");
+        const extended = await loadPaperPreview("feed:extended");
+        if (!current()) return;
+        previewRows = _dedupeById([...(recent || []), ...(extended || [])]);
+        if (extended?.length) showPreview(previewRows, "loading");
       }
-      showPaperPreviewBanner(true);
+      let lastRows;
+      let lastStatus;
+      const updateHistory = ({ rows, status, label }) => {
+        if (!current() || (rows === lastRows && status === lastStatus)) return;
+        lastRows = rows;
+        lastStatus = status;
+        const candidates = status === "ready" ? rows : _dedupeById([...rows, ...previewRows]);
+        showPreview(candidates, status, label);
+      };
+      await history.load(updateHistory);
+      updateHistory(history.getState());
+      return;
     }
     if (semantic) {
       if (showDashboard) {
@@ -2123,8 +2123,46 @@ const personalTrends = createResearchTrends({
   language: () => currentLang,
   membershipFor: id => researchMemberships.get(id),
 });
+let nextIndexCheck = 0;
+let checkingIndex = false;
+
+async function refreshPublishedFeed(force) {
+  if (checkingIndex || (!force && Date.now() < nextIndexCheck)) return;
+  if (!["feed", "trending"].includes(state.mode)) return;
+  checkingIndex = true;
+  try {
+    const previous = await loadPaperIndex();
+    const response = await fetch("data/paper_index.json", {
+      cache: "no-store", signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) return;
+    const index = await response.json();
+    if (index?.version !== 1 || !index.feed_stats || !index.revisions || !index.feed) return;
+    nextIndexCheck = Date.now() + 5 * 60_000;
+    const versions = data => Object.values(data?.feed || {}).sort().map(file => [file, data.revisions?.[file]]);
+    if (JSON.stringify(versions(previous)) === JSON.stringify(versions(index)) &&
+        previous?.feed_daily?.start === index.feed_daily?.start) return;
+    paperIndexRequest = Promise.resolve(index);
+    fetchPaperShard = newShardFetcher();
+    feedCollections.clear();
+    paperPreviewCache.clear();
+    topicCountWork = dailyCardWork = null;
+    dailyCards = {};
+    topicCounts = {};
+    topicYears = {};
+    availableYears = Object.keys(index.feed).map(Number).sort((a, b) => a - b);
+    renderYearControls(availableYears);
+    if (["feed", "trending"].includes(state.mode)) await reload({ preservePage: true });
+  } catch {
+    console.warn("Could not refresh the published paper index. Will retry.");
+  } finally {
+    checkingIndex = false;
+  }
+}
+
 async function refreshVisibleMemberships(manual = false) {
   if (document.hidden || state.mode === "deadlines") return;
+  void refreshPublishedFeed(manual);
   const button = $("#match-refresh-button");
   const status = $("#match-refresh-status");
   const snapshot = directionSnapshot;

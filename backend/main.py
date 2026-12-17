@@ -10,6 +10,9 @@ Usage:
 from __future__ import annotations
 import argparse
 import asyncio
+import json
+import os
+from pathlib import Path
 import sys
 from datetime import date
 
@@ -48,6 +51,10 @@ async def cmd_arxiv_daily(days: int = 3,
         # 不再静默；让 workflow 红着，便于发现。
         print("[arxiv] FATAL: 0 candidates fetched — likely persistent 429 / network failure", flush=True)
         sys.exit(2)
+
+    if snapshot := os.environ.get("ARXIV_SNAPSHOT"):
+        # Only public scraper fields. Persist before external lookups or writes.
+        Path(snapshot).write_text(json.dumps(papers, ensure_ascii=False), encoding="utf-8")
 
     existing_papers = fetch_existing_enrichment(
         [paper["id"] for paper in papers], include_summaries=True

@@ -72,11 +72,10 @@ def main():
                          "默认 today - --since-days；workflow 手动 backfill 时应传 fetch 的 date_from。")
     ap.add_argument("--since-days", type=int, default=8,
                     help="--since 未指定时，回看 N 天 (默认 8，覆盖 --days 7 的 deep fetch + 1 天缓冲)")
+    ap.add_argument("--snapshot", help="Public arXiv scraper JSON to use during a database outage")
     args = ap.parse_args()
 
-    from backend.db import get_client
     from cleaning.domain_filter import filter_domains
-    client = get_client()
 
     # 加载现有本地各年份文件
     YEARS = get_years()
@@ -96,7 +95,8 @@ def main():
         if not os.path.exists(path):
             local_by_year[year] = []
             continue
-        papers = json.load(open(path, encoding="utf-8"))
+        with open(path, encoding="utf-8") as source:
+            papers = json.load(source)
         kept: list[dict] = []
         for p in papers:
             pid = p.get("id")
@@ -135,35 +135,45 @@ def main():
 
     # 从 Supabase 拉取 since 之后的 arxiv 论文
     since = args.since or (date.today() - timedelta(days=args.since_days)).isoformat()
-    remote: list[dict] = []
-    page_size = 1000
-    offset = 0
-    while True:
-        rows = (
-            client.table("papers")
-            .select("id,title,abstract_excerpt,authors,published_at,year,open_access_pdf,arxiv_url,code_links,paper_type,domains,tasks,topics,summary_zh,summary_en,insights,insights_en")
-            .eq("source", "arxiv")
-            .gte("published_at", since)
-            .order("published_at", desc=True)
-            .range(offset, offset + page_size - 1)
-            .execute()
-            .data
-        )
-        if not rows:
-            break
-        remote.extend(rows)
-        if len(rows) < page_size:
-            break
-        offset += page_size
-    print(f"Supabase: {len(remote)} arxiv papers (since {since})")
+    if args.snapshot:
+        from backend.pipeline.classify import enrich_many
+        with open(args.snapshot, encoding="utf-8") as source:
+            remote = enrich_many(json.load(source))
+        if not remote:
+            raise RuntimeError("Empty arXiv snapshot")
+        print(f"Public snapshot: {len(remote)} papers")
+    else:
+        from backend.db import get_client
+        client = get_client()
+        remote: list[dict] = []
+        page_size = 1000
+        offset = 0
+        while True:
+            rows = (
+                client.table("papers")
+                .select("id,title,abstract_excerpt,authors,published_at,year,open_access_pdf,arxiv_url,code_links,paper_type,domains,tasks,topics,summary_zh,summary_en,insights,insights_en")
+                .eq("source", "arxiv")
+                .gte("published_at", since)
+                .order("published_at", desc=True).order("id")
+                .range(offset, offset + page_size - 1)
+                .execute()
+                .data
+            )
+            if not rows:
+                break
+            remote.extend(rows)
+            if len(rows) < page_size:
+                break
+            offset += page_size
+        print(f"Supabase: {len(remote)} arxiv papers (since {since})")
     # 按 published_at 拆开，方便排查：是 Supabase 没拿到新论文，还是 export 把它们丢了
     from collections import Counter
     by_date = Counter((r.get("published_at") or "")[:10] for r in remote)
     for d in sorted(by_date, reverse=True)[:7]:
-        print(f"  {d}: {by_date[d]} papers in Supabase")
+        print(f"  {d}: {by_date[d]} papers in source")
     no_domain = sum(1 for r in remote if not (r.get("domains") or []))
     if no_domain:
-        print(f"  ! {no_domain} Supabase rows have empty domains (will be skipped)")
+        print(f"  ! {no_domain} source rows have empty domains (will be skipped)")
 
     # AI 解读字段 —— 已存在的本地论文也要更新（不动手动标签、domains 等其它字段）
     AI_FIELDS = ("summary_zh", "summary_en", "insights", "insights_en")
@@ -221,7 +231,7 @@ def main():
             print(f"  {year}: +{len(new_by_year[year])} new, ~{sum(1 for p in local_by_year[year] if p.get('id') in seen)} touched")
         return 0
 
-    latest = ""
+    latest = max((p.get("published") or "" for year in YEARS for p in local_by_year[year]), default="")
     for year in YEARS:
         if year not in updated_years:
             continue
