@@ -1,7 +1,7 @@
 {
-  "generated": "2026-12-18T10:27:03Z",
+  "generated": "2026-12-18T17:24:18Z",
   "source": "https://ccfddl.github.io/conference/allconf.yml",
-  "total": 323,
+  "total": 325,
   "conferences": [
     {
       "id": "aplas26_20260622",
@@ -5376,6 +5376,23 @@
       "comment": "Auxiliary Paper"
     },
     {
+      "id": "pods28_20270602",
+      "title": "PODS",
+      "full_name": "ACM Symposium on Principles of Database Systems",
+      "sub": "DB",
+      "sub_name": "Database / Data Mining",
+      "ccf": "B",
+      "core": "A*",
+      "year": 2028,
+      "deadline": "2027-06-02T23:59:59+0000",
+      "abstract_deadline": "2027-05-26T23:59:59+0000",
+      "timezone": "AoE",
+      "date": "June 17-23, 2028",
+      "place": "Seoul, South Korea",
+      "link": "https://2028.sigmod.org/calls/pods-research/",
+      "comment": "First Submission Cycle"
+    },
+    {
       "id": "conext27_20270604",
       "title": "CoNEXT",
       "full_name": "International Conference on Emerging Networking Experiments and Technologies",
@@ -5493,6 +5510,23 @@
       "place": "Seoul, South Korea",
       "link": "https://2028.sigmod.org/",
       "comment": "round 4"
+    },
+    {
+      "id": "pods28_20271208",
+      "title": "PODS",
+      "full_name": "ACM Symposium on Principles of Database Systems",
+      "sub": "DB",
+      "sub_name": "Database / Data Mining",
+      "ccf": "B",
+      "core": "A*",
+      "year": 2028,
+      "deadline": "2027-12-08T23:59:59+0000",
+      "abstract_deadline": "2027-12-01T23:59:59+0000",
+      "timezone": "AoE",
+      "date": "June 17-23, 2028",
+      "place": "Seoul, South Korea",
+      "link": "https://2028.sigmod.org/calls/pods-research/",
+      "comment": "Second Submission Cycle"
     }
   ]
 }
