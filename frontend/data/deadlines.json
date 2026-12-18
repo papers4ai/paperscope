@@ -1,25 +1,8 @@
 {
-  "generated": "2026-12-17T20:17:44Z",
+  "generated": "2026-12-18T03:59:01Z",
   "source": "https://ccfddl.github.io/conference/allconf.yml",
-  "total": 324,
+  "total": 323,
   "conferences": [
-    {
-      "id": "acml26_20260620",
-      "title": "ACML",
-      "full_name": "Asian Conference on Machine Learning",
-      "sub": "AI",
-      "sub_name": "Artificial Intelligence",
-      "ccf": "C",
-      "core": "C",
-      "year": 2026,
-      "deadline": "2026-06-20T23:59:59+0000",
-      "abstract_deadline": null,
-      "timezone": "AoE",
-      "date": "December 1-4, 2026",
-      "place": "Melbourne, Australia",
-      "link": "https://www.acml-conf.org/2026/",
-      "comment": "Journal Track"
-    },
     {
       "id": "aplas26_20260622",
       "title": "APLAS",
