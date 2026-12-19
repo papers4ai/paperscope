@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-19T16:32:41Z",
+  "generated": "2026-12-19T22:46:34Z",
   "source": "https://ccfddl.github.io/conference/allconf.yml",
   "total": 325,
   "conferences": [
@@ -3534,7 +3534,7 @@
       "deadline": "2026-12-22T23:59:59+0000",
       "abstract_deadline": "2026-12-15T23:59:59+0000",
       "timezone": "AoE",
-      "date": "May 24-28, 2027",
+      "date": "May 24-27, 2027",
       "place": "London, UK",
       "link": "https://www.ets2027.co.uk/",
       "comment": "Regular papers; official CFP dates. Clock 23:59:59 and timezone AoE are repository defaults, not published cutoff precision."
