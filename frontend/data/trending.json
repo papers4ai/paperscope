@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-18",
+  "generated": "2026-12-19",
   "months": 6,
   "hot_days": 90,
   "trends": {
@@ -7,19 +7,19 @@
       {
         "term": "video generation",
         "display": "Video Generation",
-        "count": 1506,
+        "count": 1497,
         "specificity": 1.96
       },
       {
         "term": "gaussian splatting",
         "display": "Gaussian Splatting",
-        "count": 1386,
+        "count": 1384,
         "specificity": 1.94
       },
       {
         "term": "video diffusion",
         "display": "Video Diffusion",
-        "count": 550,
+        "count": 549,
         "specificity": 1.96
       },
       {
@@ -37,7 +37,7 @@
       {
         "term": "world modeling",
         "display": "World Modeling",
-        "count": 380,
+        "count": 377,
         "specificity": 1.94
       },
       {
@@ -57,13 +57,13 @@
       {
         "term": "robotic manipulation",
         "display": "Robotic Manipulation",
-        "count": 1001,
+        "count": 996,
         "specificity": 4.43
       },
       {
         "term": "vision-language-action vla",
         "display": "Vision-language-action VLA",
-        "count": 264,
+        "count": 263,
         "specificity": 3.3
       },
       {
@@ -75,8 +75,8 @@
       {
         "term": "dexterous manipulation",
         "display": "Dexterous Manipulation",
-        "count": 145,
-        "specificity": 3.85
+        "count": 144,
+        "specificity": 3.84
       },
       {
         "term": "robot policies",
@@ -88,18 +88,18 @@
         "term": "partial differential equations",
         "display": "Partial Differential Equations",
         "count": 109,
-        "specificity": 4.24
+        "specificity": 4.23
       },
       {
-        "term": "manipulation yet",
-        "display": "Manipulation Yet",
-        "count": 89,
-        "specificity": 4.19
+        "term": "robot policy",
+        "display": "Robot Policy",
+        "count": 88,
+        "specificity": 3.33
       },
       {
         "term": "manipulation policies",
         "display": "Manipulation Policies",
-        "count": 89,
+        "count": 87,
         "specificity": 4.06
       }
     ],
@@ -126,12 +126,12 @@
         "term": "computed tomography",
         "display": "Computed Tomography",
         "count": 156,
-        "specificity": 3.14
+        "specificity": 3.16
       },
       {
         "term": "drug discovery",
         "display": "Drug Discovery",
-        "count": 141,
+        "count": 139,
         "specificity": 3.24
       },
       {
@@ -170,7 +170,7 @@
         "display": "World Modeling",
         "count": 254,
         "specificity": 1.83,
-        "prev_count": 126,
+        "prev_count": 123,
         "trend": "up",
         "trend_pct": 100
       },
@@ -206,9 +206,9 @@
         "display": "Gaussian Splatting Dgs",
         "count": 155,
         "specificity": 1.83,
-        "prev_count": 141,
+        "prev_count": 140,
         "trend": "flat",
-        "trend_pct": 10
+        "trend_pct": 11
       },
       {
         "term": "autoregressive video generation",
@@ -413,9 +413,9 @@
         "display": "Long Video",
         "count": 57,
         "specificity": 1.81,
-        "prev_count": 31,
+        "prev_count": 28,
         "trend": "up",
-        "trend_pct": 84
+        "trend_pct": 100
       },
       {
         "term": "methods typically",
@@ -442,7 +442,7 @@
         "display": "Dexterous Manipulation",
         "count": 107,
         "specificity": 3.81,
-        "prev_count": 38,
+        "prev_count": 37,
         "trend": "up",
         "trend_pct": 100
       },
@@ -469,7 +469,7 @@
         "display": "Manipulation Policies",
         "count": 60,
         "specificity": 4.11,
-        "prev_count": 29,
+        "prev_count": 27,
         "trend": "up",
         "trend_pct": 100
       },
@@ -496,9 +496,9 @@
         "display": "Flow Matching",
         "count": 46,
         "specificity": 1.55,
-        "prev_count": 27,
+        "prev_count": 24,
         "trend": "up",
-        "trend_pct": 70
+        "trend_pct": 92
       },
       {
         "term": "human demonstrations",
@@ -514,9 +514,9 @@
         "display": "Robotic Manipulation Yet",
         "count": 43,
         "specificity": 4.38,
-        "prev_count": 26,
+        "prev_count": 25,
         "trend": "up",
-        "trend_pct": 65
+        "trend_pct": 72
       },
       {
         "term": "embodied intelligence",
@@ -541,18 +541,18 @@
         "display": "Contact-rich Manipulation",
         "count": 37,
         "specificity": 3.45,
-        "prev_count": 24,
+        "prev_count": 21,
         "trend": "up",
-        "trend_pct": 54
+        "trend_pct": 76
       },
       {
         "term": "yet their",
         "display": "Yet Their",
         "count": 30,
         "specificity": 1.32,
-        "prev_count": 20,
+        "prev_count": 19,
         "trend": "up",
-        "trend_pct": 50
+        "trend_pct": 58
       },
       {
         "term": "robotic manipulation requires",
@@ -577,7 +577,7 @@
         "display": "Tactile Sensing",
         "count": 29,
         "specificity": 4.38,
-        "prev_count": 13,
+        "prev_count": 12,
         "trend": "up",
         "trend_pct": 100
       },
@@ -759,9 +759,9 @@
         "display": "Drug Discovery",
         "count": 74,
         "specificity": 3.67,
-        "prev_count": 67,
+        "prev_count": 65,
         "trend": "flat",
-        "trend_pct": 10
+        "trend_pct": 14
       },
       {
         "term": "brain mri",
@@ -786,9 +786,9 @@
         "display": "Language Llms",
         "count": 65,
         "specificity": 2.21,
-        "prev_count": 49,
+        "prev_count": 48,
         "trend": "up",
-        "trend_pct": 33
+        "trend_pct": 35
       },
       {
         "term": "image classification",
@@ -813,9 +813,9 @@
         "display": "Electronic Health",
         "count": 61,
         "specificity": 3.5,
-        "prev_count": 63,
+        "prev_count": 62,
         "trend": "flat",
-        "trend_pct": -3
+        "trend_pct": -2
       },
       {
         "term": "tumor segmentation",
@@ -867,9 +867,9 @@
         "display": "Image Analysis",
         "count": 55,
         "specificity": 3.67,
-        "prev_count": 72,
+        "prev_count": 71,
         "trend": "flat",
-        "trend_pct": -24
+        "trend_pct": -23
       },
       {
         "term": "radiology report",
@@ -894,9 +894,9 @@
         "display": "Computational Pathology",
         "count": 48,
         "specificity": 3.67,
-        "prev_count": 45,
+        "prev_count": 44,
         "trend": "flat",
-        "trend_pct": 7
+        "trend_pct": 9
       },
       {
         "term": "clinical decision",
@@ -939,27 +939,27 @@
         "display": "Lesion Segmentation",
         "count": 42,
         "specificity": 3.67,
-        "prev_count": 63,
+        "prev_count": 62,
         "trend": "down",
-        "trend_pct": -33
+        "trend_pct": -32
       },
       {
         "term": "anomaly detection",
         "display": "Anomaly Detection",
         "count": 40,
         "specificity": 2.94,
-        "prev_count": 30,
+        "prev_count": 27,
         "trend": "up",
-        "trend_pct": 33
+        "trend_pct": 48
       },
       {
         "term": "health records",
         "display": "Health Records",
         "count": 40,
         "specificity": 3.58,
-        "prev_count": 39,
+        "prev_count": 38,
         "trend": "flat",
-        "trend_pct": 3
+        "trend_pct": 5
       },
       {
         "term": "artificial intelligence",
@@ -977,7 +977,7 @@
       "scores": [
         0.95,
         0.523,
-        0.886,
+        0.888,
         0.441,
         0.331,
         0.227
@@ -986,23 +986,23 @@
     },
     "physical_ai": {
       "scores": [
-        0.24,
-        0.676,
+        0.241,
+        0.678,
         0.95,
         0.25,
-        0.194,
+        0.195,
         0.233
       ],
-      "points": "240,199 341,179 382,326 240,282 211,257 205,219"
+      "points": "240,199 342,179 382,326 240,282 211,258 205,219"
     },
     "medical_ai": {
       "scores": [
-        0.573,
+        0.571,
         0.141,
         0.294,
         0.95,
         0.348,
-        0.392
+        0.393
       ],
       "points": "240,143 261,227 284,266 240,402 188,271 181,205"
     }
@@ -1015,10 +1015,10 @@
       "medical_ai": 20383
     },
     "recent": {
-      "total": 320,
-      "world_model": 189,
-      "physical_ai": 85,
-      "medical_ai": 60
+      "total": 279,
+      "world_model": 167,
+      "physical_ai": 77,
+      "medical_ai": 49
     },
     "trends": [
       {
