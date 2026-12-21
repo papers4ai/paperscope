@@ -1,7 +1,7 @@
 {
-  "generated": "2026-12-21T11:41:19Z",
+  "generated": "2026-12-21T20:49:17Z",
   "source": "https://ccfddl.github.io/conference/allconf.yml",
-  "total": 324,
+  "total": 325,
   "conferences": [
     {
       "id": "wacv27_20260626",
@@ -4643,6 +4643,23 @@
       "place": "Auckland, New Zealand",
       "link": "https://conferences.miccai.org/2027/en/",
       "comment": ""
+    },
+    {
+      "id": "soups27_20270225",
+      "title": "SOUPS",
+      "full_name": "Symposium On Usable Privacy and Security",
+      "sub": "SC",
+      "sub_name": "Security",
+      "ccf": "C",
+      "core": "B",
+      "year": 2027,
+      "deadline": "2027-02-25T23:59:59+0000",
+      "abstract_deadline": "2027-02-18T23:59:59+0000",
+      "timezone": "AoE",
+      "date": "August 8-10, 2027",
+      "place": "Denver, Colorado, USA",
+      "link": "https://www.usenix.org/conference/soups2027",
+      "comment": "Mandatory paper registration requires title and abstract, not a PDF."
     },
     {
       "id": "icfp27_20270225",
