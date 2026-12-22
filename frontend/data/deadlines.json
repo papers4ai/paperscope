@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-22T05:38:08Z",
+  "generated": "2026-12-22T15:34:17Z",
   "source": "https://ccfddl.github.io/conference/allconf.yml",
   "total": 325,
   "conferences": [
@@ -3336,57 +3336,6 @@
       "comment": ""
     },
     {
-      "id": "intellisys27_20261215",
-      "title": "IntelliSys",
-      "full_name": "Intelligent Systems Conference",
-      "sub": "AI",
-      "sub_name": "Artificial Intelligence",
-      "ccf": "N",
-      "core": "",
-      "year": 2027,
-      "deadline": "2026-12-15T23:59:59+0000",
-      "abstract_deadline": null,
-      "timezone": "AoE",
-      "date": "September 2-3, 2027",
-      "place": "Amsterdam, Netherlands",
-      "link": "https://saiconference.com/IntelliSys",
-      "comment": "Round 2"
-    },
-    {
-      "id": "ftc27_20261215",
-      "title": "FTC",
-      "full_name": "Future Technologies Conference",
-      "sub": "MX",
-      "sub_name": "Interdisciplinary",
-      "ccf": "N",
-      "core": "",
-      "year": 2027,
-      "deadline": "2026-12-15T23:59:59+0000",
-      "abstract_deadline": null,
-      "timezone": "AoE",
-      "date": "October 14-15, 2027",
-      "place": "Nice, France",
-      "link": "https://saiconference.com/FTC",
-      "comment": "Round 1"
-    },
-    {
-      "id": "computing27_20261215",
-      "title": "SAI",
-      "full_name": "Computing Conference (SAI)",
-      "sub": "MX",
-      "sub_name": "Interdisciplinary",
-      "ccf": "N",
-      "core": "",
-      "year": 2027,
-      "deadline": "2026-12-15T23:59:59+0000",
-      "abstract_deadline": null,
-      "timezone": "AoE",
-      "date": "July 8-9, 2027",
-      "place": "London, United Kingdom",
-      "link": "https://saiconference.com/Computing",
-      "comment": "Round 2"
-    },
-    {
       "id": "sec27_20261215",
       "title": "SEC",
       "full_name": "IFIP International Information Security Conference",
@@ -3778,6 +3727,23 @@
       "comment": "Late Breaking Round"
     },
     {
+      "id": "intellisys27_20270115",
+      "title": "IntelliSys",
+      "full_name": "Intelligent Systems Conference",
+      "sub": "AI",
+      "sub_name": "Artificial Intelligence",
+      "ccf": "N",
+      "core": "",
+      "year": 2027,
+      "deadline": "2027-01-15T23:59:59+0000",
+      "abstract_deadline": null,
+      "timezone": "AoE",
+      "date": "September 2-3, 2027",
+      "place": "Amsterdam, Netherlands",
+      "link": "https://saiconference.com/IntelliSys",
+      "comment": "Round 2"
+    },
+    {
       "id": "icwsm2027_20270115",
       "title": "ICWSM",
       "full_name": "The International AAAI Conference on Web and Social Media",
@@ -3809,6 +3775,23 @@
       "date": "October 14-15, 2027",
       "place": "Nice, France",
       "link": "https://saiconference.com/FTC",
+      "comment": "Round 1"
+    },
+    {
+      "id": "computing27_20270115",
+      "title": "SAI",
+      "full_name": "Computing Conference (SAI)",
+      "sub": "MX",
+      "sub_name": "Interdisciplinary",
+      "ccf": "N",
+      "core": "",
+      "year": 2027,
+      "deadline": "2027-01-15T23:59:59+0000",
+      "abstract_deadline": null,
+      "timezone": "AoE",
+      "date": "July 8-9, 2027",
+      "place": "London, United Kingdom",
+      "link": "https://saiconference.com/Computing",
       "comment": "Round 2"
     },
     {
@@ -4337,6 +4320,23 @@
       "place": "Tallinn, Estonia",
       "link": "https://interact2027.org/",
       "comment": ""
+    },
+    {
+      "id": "ftc27_20270201",
+      "title": "FTC",
+      "full_name": "Future Technologies Conference",
+      "sub": "MX",
+      "sub_name": "Interdisciplinary",
+      "ccf": "N",
+      "core": "",
+      "year": 2027,
+      "deadline": "2027-02-01T23:59:59+0000",
+      "abstract_deadline": null,
+      "timezone": "AoE",
+      "date": "October 14-15, 2027",
+      "place": "Nice, France",
+      "link": "https://saiconference.com/FTC",
+      "comment": "Round 2"
     },
     {
       "id": "securecomm27_20270201",
