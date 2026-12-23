@@ -1,7 +1,7 @@
 {
-  "generated": "2026-12-23T04:51:14Z",
+  "generated": "2026-12-23T15:30:59Z",
   "source": "https://ccfddl.github.io/conference/allconf.yml",
-  "total": 325,
+  "total": 326,
   "conferences": [
     {
       "id": "wacv27_20260626",
@@ -3506,23 +3506,6 @@
       "comment": "NAACL commitment after ARR meta-reviews; reviewed papers only"
     },
     {
-      "id": "icme27_20261230",
-      "title": "ICME",
-      "full_name": "The IEEE International Conference on Multimedia & Expo",
-      "sub": "CG",
-      "sub_name": "Graphics & Multimedia",
-      "ccf": "B",
-      "core": "A",
-      "year": 2027,
-      "deadline": "2026-12-30T23:59:59+0000",
-      "abstract_deadline": null,
-      "timezone": "AoE",
-      "date": "July 13-17, 2027",
-      "place": "Xiamen, China",
-      "link": "https://2027.ieeeicme.org/",
-      "comment": ""
-    },
-    {
       "id": "vldb27_20270101",
       "title": "VLDB",
       "full_name": "International Conference on Very Large Data Bases",
@@ -3572,6 +3555,23 @@
       "place": "Vienna, Austria",
       "link": "https://www.esorics2027.org/",
       "comment": "Winter"
+    },
+    {
+      "id": "icme27_20270110",
+      "title": "ICME",
+      "full_name": "The IEEE International Conference on Multimedia & Expo",
+      "sub": "CG",
+      "sub_name": "Graphics & Multimedia",
+      "ccf": "B",
+      "core": "A",
+      "year": 2027,
+      "deadline": "2027-01-10T23:59:59+0000",
+      "abstract_deadline": null,
+      "timezone": "AoE",
+      "date": "July 13-17, 2027",
+      "place": "Xiamen, China",
+      "link": "https://2027.ieeeicme.org/",
+      "comment": ""
     },
     {
       "id": "isit27_20270110",
@@ -4915,6 +4915,23 @@
       "place": "El Paso, Texas, USA",
       "link": "https://conf.researchr.org/home/ase-2027",
       "comment": "Early rejection May 19. Initial notification June 10. Major revision due July 8 with final notification July 27."
+    },
+    {
+      "id": "iccv27_20270311",
+      "title": "ICCV",
+      "full_name": "IEEE International Conference on Computer Vision",
+      "sub": "AI",
+      "sub_name": "Artificial Intelligence",
+      "ccf": "A",
+      "core": "A*",
+      "year": 2027,
+      "deadline": "2027-03-11T23:59:59+0000",
+      "abstract_deadline": "2027-03-04T23:59:59+0000",
+      "timezone": "AoE",
+      "date": "October 5-7, 2027",
+      "place": "Hong Kong, China",
+      "link": "https://iccv.thecvf.com/Conferences/2027",
+      "comment": ""
     },
     {
       "id": "ecmlpkdd2027_20270312",
