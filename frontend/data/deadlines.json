@@ -1,7 +1,7 @@
 {
-  "generated": "2026-12-24T15:26:32Z",
+  "generated": "2026-12-24T21:01:32Z",
   "source": "https://ccfddl.github.io/conference/allconf.yml",
-  "total": 325,
+  "total": 326,
   "conferences": [
     {
       "id": "pricai2026_20260627",
@@ -1545,7 +1545,7 @@
       "deadline": "2026-09-24T23:59:59+0000",
       "abstract_deadline": "2026-09-17T23:59:59+0000",
       "timezone": "AoE",
-      "date": "April 19-23, 2027",
+      "date": "April 19-22, 2027",
       "place": "Rabat, Morocco",
       "link": "https://2027.eurosys.org/",
       "comment": "Fall Submission Deadline"
@@ -5374,6 +5374,23 @@
       "place": "Aizuwakamatsu, Japan",
       "link": "https://cog2027.u-aizu.ac.jp/",
       "comment": "Auxiliary Paper"
+    },
+    {
+      "id": "clef27_20270518",
+      "title": "CLEF",
+      "full_name": "Conference and Labs of the Evaluation Forum",
+      "sub": "DB",
+      "sub_name": "Database / Data Mining",
+      "ccf": "N",
+      "core": "N",
+      "year": 2027,
+      "deadline": "2027-05-18T23:59:59+0000",
+      "abstract_deadline": null,
+      "timezone": "AoE",
+      "date": "September 7-10, 2027",
+      "place": "Bucharest, Romania",
+      "link": "https://clef2027.clef-initiative.eu/",
+      "comment": ""
     },
     {
       "id": "pods28_20270602",
