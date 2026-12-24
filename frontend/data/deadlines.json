@@ -1,25 +1,8 @@
 {
-  "generated": "2026-12-23T21:04:40Z",
+  "generated": "2026-12-24T04:56:31Z",
   "source": "https://ccfddl.github.io/conference/allconf.yml",
-  "total": 326,
+  "total": 325,
   "conferences": [
-    {
-      "id": "wacv27_20260626",
-      "title": "WACV",
-      "full_name": "IEEE/CVF Winter Conference on Applications of Computer Vision",
-      "sub": "AI",
-      "sub_name": "Artificial Intelligence",
-      "ccf": "N",
-      "core": "A",
-      "year": 2027,
-      "deadline": "2026-06-26T23:59:59+0000",
-      "abstract_deadline": "2026-06-19T23:59:59+0000",
-      "timezone": "AoE",
-      "date": "Jan 6 - 8, 2027",
-      "place": "Disney Springs, Buena Vista, FL, USA",
-      "link": "https://wacv.thecvf.com/",
-      "comment": "First round"
-    },
     {
       "id": "pricai2026_20260627",
       "title": "PRICAI",
