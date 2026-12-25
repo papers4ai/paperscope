@@ -1,7 +1,7 @@
 {
-  "generated": "2026-12-25T15:28:56Z",
+  "generated": "2026-12-25T21:06:38Z",
   "source": "https://ccfddl.github.io/conference/allconf.yml",
-  "total": 325,
+  "total": 326,
   "conferences": [
     {
       "id": "isaac26_20260629",
@@ -4031,6 +4031,23 @@
       "place": "Hamilton, New Zealand",
       "link": "https://mdm2027.github.io/index.html",
       "comment": ""
+    },
+    {
+      "id": "sigkdd27_20270125",
+      "title": "SIGKDD",
+      "full_name": "ACM Knowledge Discovery and Data Mining",
+      "sub": "DB",
+      "sub_name": "Database / Data Mining",
+      "ccf": "A",
+      "core": "A*",
+      "year": 2027,
+      "deadline": "2027-01-25T23:59:59+0000",
+      "abstract_deadline": "2027-01-18T23:59:59+0000",
+      "timezone": "AoE",
+      "date": "August 1-5, 2027",
+      "place": "San Jose, California, USA",
+      "link": "https://kdd2027.kdd.org/",
+      "comment": "2nd round of 2 total rounds"
     },
     {
       "id": "cf2027_20270125",
