@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-26T14:41:11Z",
+  "generated": "2026-12-26T19:56:21Z",
   "source": "https://ccfddl.github.io/conference/allconf.yml",
   "total": 329,
   "conferences": [
@@ -5015,7 +5015,7 @@
       "timezone": "UTC-12",
       "date": "August 18-19, 2027",
       "place": "Kyoto, Japan",
-      "link": "https://conll.org/",
+      "link": "https://www.conll.org/2027",
       "comment": ""
     },
     {
