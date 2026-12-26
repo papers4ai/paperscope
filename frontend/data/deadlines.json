@@ -1,7 +1,7 @@
 {
-  "generated": "2026-12-26T04:39:52Z",
+  "generated": "2026-12-26T14:41:11Z",
   "source": "https://ccfddl.github.io/conference/allconf.yml",
-  "total": 326,
+  "total": 329,
   "conferences": [
     {
       "id": "isaac26_20260629",
@@ -4934,6 +4934,23 @@
       "comment": "Research track"
     },
     {
+      "id": "ismar2027_20270315",
+      "title": "ISMAR",
+      "full_name": "International Symposium on Mixed and Augmented Reality",
+      "sub": "CG",
+      "sub_name": "Graphics & Multimedia",
+      "ccf": "B",
+      "core": "A*",
+      "year": 2027,
+      "deadline": "2027-03-15T23:59:59+0000",
+      "abstract_deadline": "2027-03-08T23:59:59+0000",
+      "timezone": "AoE",
+      "date": "October 11-15, 2027",
+      "place": "Kobe, Japan",
+      "link": "https://www.ieeeismar.net/2027/",
+      "comment": "Tentative deadlines"
+    },
+    {
       "id": "icic27_20270315",
       "title": "ICIC",
       "full_name": "International Conference on Intelligent Computing",
@@ -4983,6 +5000,23 @@
       "place": "Seattle, WA, USA",
       "link": "https://www.usenix.org/conference/fast28",
       "comment": "Spring deadline; USENIX preliminary CFP"
+    },
+    {
+      "id": "conll27_20270318",
+      "title": "CoNLL",
+      "full_name": "Conference on Computational Natural Language Learning",
+      "sub": "AI",
+      "sub_name": "Artificial Intelligence",
+      "ccf": "C",
+      "core": "B",
+      "year": 2027,
+      "deadline": "2027-03-18T23:59:59-1200",
+      "abstract_deadline": null,
+      "timezone": "UTC-12",
+      "date": "August 18-19, 2027",
+      "place": "Kyoto, Japan",
+      "link": "https://conll.org/",
+      "comment": ""
     },
     {
       "id": "models27_20270319",
@@ -5068,6 +5102,23 @@
       "place": "Denver, Colorado, USA",
       "link": "https://sc27.supercomputing.org/",
       "comment": ""
+    },
+    {
+      "id": "emnlp27_20270405",
+      "title": "EMNLP",
+      "full_name": "The annual Conference on Empirical Methods in Natural Language Processing",
+      "sub": "AI",
+      "sub_name": "Artificial Intelligence",
+      "ccf": "B",
+      "core": "A*",
+      "year": 2027,
+      "deadline": "2027-04-05T23:59:59-1200",
+      "abstract_deadline": null,
+      "timezone": "UTC-12",
+      "date": "November 2-7, 2027",
+      "place": "Barceló Maya Riviera, Mexico",
+      "link": "https://2027.emnlp.org/",
+      "comment": "ARR Submission"
     },
     {
       "id": "uist2027_20270407",
