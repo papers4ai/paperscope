@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-27T15:04:45Z",
+  "generated": "2026-12-27T20:21:49Z",
   "source": "https://ccfddl.github.io/conference/allconf.yml",
   "total": 328,
   "conferences": [
@@ -3523,23 +3523,6 @@
       "comment": ""
     },
     {
-      "id": "isit27_20270110",
-      "title": "ISIT",
-      "full_name": "IEEE International Symposium on Information Theory",
-      "sub": "CT",
-      "sub_name": "Computing Theory",
-      "ccf": "N",
-      "core": "B",
-      "year": 2027,
-      "deadline": "2027-01-10T23:59:59+0000",
-      "abstract_deadline": null,
-      "timezone": "AoE",
-      "date": "June 27 - July 2, 2027",
-      "place": "Sorrento, Italy",
-      "link": "https://2027.ieee-isit.org/",
-      "comment": ""
-    },
-    {
       "id": "bis2027_20270110",
       "title": "BIS",
       "full_name": "International Conference on Business Information Systems",
@@ -3691,6 +3674,23 @@
       "place": "Amsterdam, Netherlands",
       "link": "https://saiconference.com/IntelliSys",
       "comment": "Round 2"
+    },
+    {
+      "id": "isit27_20270115",
+      "title": "ISIT",
+      "full_name": "IEEE International Symposium on Information Theory",
+      "sub": "CT",
+      "sub_name": "Computing Theory",
+      "ccf": "N",
+      "core": "B",
+      "year": 2027,
+      "deadline": "2027-01-15T23:59:59+0000",
+      "abstract_deadline": null,
+      "timezone": "AoE",
+      "date": "June 27 - July 2, 2027",
+      "place": "Sorrento, Italy",
+      "link": "https://2027.ieee-isit.org/",
+      "comment": ""
     },
     {
       "id": "icwsm2027_20270115",
