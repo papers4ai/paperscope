@@ -1,25 +1,8 @@
 {
-  "generated": "2026-12-26T23:24:46Z",
+  "generated": "2026-12-27T04:24:30Z",
   "source": "https://ccfddl.github.io/conference/allconf.yml",
-  "total": 329,
+  "total": 328,
   "conferences": [
-    {
-      "id": "isaac26_20260629",
-      "title": "ISAAC",
-      "full_name": "International Symposium on Algorithms and Computation",
-      "sub": "CT",
-      "sub_name": "Computing Theory",
-      "ccf": "C",
-      "core": "B",
-      "year": 2026,
-      "deadline": "2026-06-29T23:59:59+0000",
-      "abstract_deadline": null,
-      "timezone": "AoE",
-      "date": "December 7-9, 2026",
-      "place": "Hangzhou, China",
-      "link": "https://www.algo-door.com/isaac2026/index.html",
-      "comment": ""
-    },
     {
       "id": "wise26_20260630",
       "title": "WISE",
