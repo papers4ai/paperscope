@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-26",
+  "generated": "2026-12-27",
   "months": 6,
   "hot_days": 90,
   "trends": {
@@ -7,25 +7,25 @@
       {
         "term": "video generation",
         "display": "Video Generation",
-        "count": 1544,
+        "count": 1537,
         "specificity": 1.95
       },
       {
         "term": "gaussian splatting",
         "display": "Gaussian Splatting",
-        "count": 1363,
+        "count": 1337,
         "specificity": 1.93
       },
       {
         "term": "video diffusion",
         "display": "Video Diffusion",
-        "count": 570,
+        "count": 567,
         "specificity": 1.95
       },
       {
         "term": "world action",
         "display": "World Action",
-        "count": 501,
+        "count": 498,
         "specificity": 1.74
       },
       {
@@ -49,71 +49,71 @@
       {
         "term": "autonomous driving",
         "display": "Autonomous Driving",
-        "count": 345,
-        "specificity": 1.9
+        "count": 339,
+        "specificity": 1.89
       }
     ],
     "physical_ai": [
       {
         "term": "robotic manipulation",
         "display": "Robotic Manipulation",
-        "count": 1004,
-        "specificity": 4.39
+        "count": 1003,
+        "specificity": 4.4
       },
       {
         "term": "vision-language-action vla",
         "display": "Vision-language-action VLA",
-        "count": 263,
-        "specificity": 3.29
+        "count": 262,
+        "specificity": 3.3
       },
       {
         "term": "robot manipulation",
         "display": "Robot Manipulation",
-        "count": 249,
+        "count": 247,
         "specificity": 3.14
       },
       {
         "term": "dexterous manipulation",
         "display": "Dexterous Manipulation",
         "count": 149,
-        "specificity": 3.8
+        "specificity": 3.81
       },
       {
         "term": "robot policies",
         "display": "Robot Policies",
-        "count": 130,
+        "count": 128,
         "specificity": 2.88
       },
       {
         "term": "partial differential equations",
         "display": "Partial Differential Equations",
         "count": 107,
-        "specificity": 4.2
+        "specificity": 4.21
       },
       {
         "term": "robot policy",
         "display": "Robot Policy",
         "count": 89,
-        "specificity": 3.28
+        "specificity": 3.29
       },
       {
         "term": "manipulation yet",
         "display": "Manipulation Yet",
         "count": 89,
-        "specificity": 4.07
+        "specificity": 4.08
       }
     ],
     "medical_ai": [
       {
         "term": "medical imaging",
         "display": "Medical Imaging",
-        "count": 324,
+        "count": 321,
         "specificity": 3.29
       },
       {
         "term": "medical image segmentation",
         "display": "Medical Image Segmentation",
-        "count": 288,
+        "count": 285,
         "specificity": 3.29
       },
       {
@@ -131,20 +131,20 @@
       {
         "term": "drug discovery",
         "display": "Drug Discovery",
-        "count": 143,
-        "specificity": 3.29
-      },
-      {
-        "term": "pathology foundation",
-        "display": "Pathology Foundation",
-        "count": 138,
+        "count": 140,
         "specificity": 3.29
       },
       {
         "term": "magnetic resonance",
         "display": "Magnetic Resonance",
         "count": 135,
-        "specificity": 3.25
+        "specificity": 3.24
+      },
+      {
+        "term": "pathology foundation",
+        "display": "Pathology Foundation",
+        "count": 135,
+        "specificity": 3.29
       },
       {
         "term": "medical vision-language",
@@ -159,81 +159,81 @@
       {
         "term": "video world",
         "display": "Video World",
-        "count": 345,
-        "specificity": 1.82,
-        "prev_count": 99,
+        "count": 343,
+        "specificity": 1.81,
+        "prev_count": 101,
         "trend": "up",
         "trend_pct": 100
       },
       {
         "term": "world modeling",
         "display": "World Modeling",
-        "count": 259,
-        "specificity": 1.8,
-        "prev_count": 115,
+        "count": 255,
+        "specificity": 1.79,
+        "prev_count": 119,
         "trend": "up",
         "trend_pct": 100
       },
       {
         "term": "latent world",
         "display": "Latent World",
-        "count": 252,
-        "specificity": 1.82,
-        "prev_count": 112,
+        "count": 249,
+        "specificity": 1.81,
+        "prev_count": 115,
         "trend": "up",
         "trend_pct": 100
       },
       {
         "term": "autonomous driving",
         "display": "Autonomous Driving",
-        "count": 190,
+        "count": 187,
         "specificity": 1.77,
-        "prev_count": 155,
+        "prev_count": 152,
         "trend": "flat",
         "trend_pct": 23
       },
       {
         "term": "gaussian splatting dgs",
         "display": "Gaussian Splatting Dgs",
-        "count": 151,
+        "count": 149,
         "specificity": 1.79,
-        "prev_count": 137,
+        "prev_count": 131,
         "trend": "flat",
-        "trend_pct": 10
+        "trend_pct": 14
       },
       {
         "term": "view synthesis",
         "display": "View Synthesis",
-        "count": 149,
-        "specificity": 1.82,
-        "prev_count": 127,
+        "count": 145,
+        "specificity": 1.81,
+        "prev_count": 128,
         "trend": "flat",
-        "trend_pct": 17
+        "trend_pct": 13
       },
       {
         "term": "scene reconstruction",
         "display": "Scene Reconstruction",
         "count": 91,
         "specificity": 1.7,
-        "prev_count": 60,
+        "prev_count": 57,
         "trend": "up",
-        "trend_pct": 52
-      },
-      {
-        "term": "feed-forward gaussian splatting",
-        "display": "Feed-forward Gaussian Splatting",
-        "count": 90,
-        "specificity": 1.82,
-        "prev_count": 37,
-        "trend": "up",
-        "trend_pct": 100
+        "trend_pct": 60
       },
       {
         "term": "autoregressive video generation",
         "display": "Autoregressive Video Generation",
         "count": 87,
-        "specificity": 1.82,
+        "specificity": 1.81,
         "prev_count": 22,
+        "trend": "up",
+        "trend_pct": 100
+      },
+      {
+        "term": "feed-forward gaussian splatting",
+        "display": "Feed-forward Gaussian Splatting",
+        "count": 87,
+        "specificity": 1.81,
+        "prev_count": 40,
         "trend": "up",
         "trend_pct": 100
       },
@@ -241,8 +241,8 @@
         "term": "interactive video",
         "display": "Interactive Video",
         "count": 83,
-        "specificity": 1.82,
-        "prev_count": 19,
+        "specificity": 1.81,
+        "prev_count": 18,
         "trend": "up",
         "trend_pct": 100
       },
@@ -251,16 +251,7 @@
         "display": "Interactive World",
         "count": 81,
         "specificity": 1.75,
-        "prev_count": 37,
-        "trend": "up",
-        "trend_pct": 100
-      },
-      {
-        "term": "latent space",
-        "display": "Latent Space",
-        "count": 80,
-        "specificity": 1.53,
-        "prev_count": 31,
+        "prev_count": 34,
         "trend": "up",
         "trend_pct": 100
       },
@@ -268,16 +259,7 @@
         "term": "feed-forward reconstruction",
         "display": "Feed-forward Reconstruction",
         "count": 80,
-        "specificity": 1.82,
-        "prev_count": 37,
-        "trend": "up",
-        "trend_pct": 100
-      },
-      {
-        "term": "world action wams",
-        "display": "World Action Wams",
-        "count": 80,
-        "specificity": 1.5,
+        "specificity": 1.81,
         "prev_count": 36,
         "trend": "up",
         "trend_pct": 100
@@ -295,17 +277,17 @@
         "term": "streaming video",
         "display": "Streaming Video",
         "count": 80,
-        "specificity": 1.82,
+        "specificity": 1.81,
         "prev_count": 20,
         "trend": "up",
         "trend_pct": 100
       },
       {
-        "term": "visual world",
-        "display": "Visual World",
-        "count": 79,
-        "specificity": 1.79,
-        "prev_count": 13,
+        "term": "latent space",
+        "display": "Latent Space",
+        "count": 78,
+        "specificity": 1.52,
+        "prev_count": 32,
         "trend": "up",
         "trend_pct": 100
       },
@@ -313,17 +295,26 @@
         "term": "latent dynamics",
         "display": "Latent Dynamics",
         "count": 78,
-        "specificity": 1.69,
+        "specificity": 1.68,
         "prev_count": 40,
         "trend": "up",
         "trend_pct": 95
       },
       {
-        "term": "video diffusion transformers",
-        "display": "Video Diffusion Transformers",
-        "count": 69,
-        "specificity": 1.82,
-        "prev_count": 18,
+        "term": "world action wams",
+        "display": "World Action Wams",
+        "count": 78,
+        "specificity": 1.49,
+        "prev_count": 38,
+        "trend": "up",
+        "trend_pct": 100
+      },
+      {
+        "term": "visual world",
+        "display": "Visual World",
+        "count": 76,
+        "specificity": 1.79,
+        "prev_count": 16,
         "trend": "up",
         "trend_pct": 100
       },
@@ -331,25 +322,25 @@
         "term": "scene generation",
         "display": "Scene Generation",
         "count": 68,
-        "specificity": 1.65,
-        "prev_count": 53,
-        "trend": "flat",
-        "trend_pct": 28
+        "specificity": 1.64,
+        "prev_count": 51,
+        "trend": "up",
+        "trend_pct": 33
       },
       {
         "term": "video generators",
         "display": "Video Generators",
         "count": 67,
-        "specificity": 1.82,
+        "specificity": 1.81,
         "prev_count": 21,
         "trend": "up",
         "trend_pct": 100
       },
       {
-        "term": "spatial reasoning",
-        "display": "Spatial Reasoning",
+        "term": "video diffusion transformers",
+        "display": "Video Diffusion Transformers",
         "count": 66,
-        "specificity": 1.46,
+        "specificity": 1.81,
         "prev_count": 21,
         "trend": "up",
         "trend_pct": 100
@@ -358,7 +349,7 @@
         "term": "world predict",
         "display": "World Predict",
         "count": 65,
-        "specificity": 1.82,
+        "specificity": 1.81,
         "prev_count": 15,
         "trend": "up",
         "trend_pct": 100
@@ -375,18 +366,9 @@
       {
         "term": "driving world",
         "display": "Driving World",
-        "count": 64,
-        "specificity": 1.82,
-        "prev_count": 28,
-        "trend": "up",
-        "trend_pct": 100
-      },
-      {
-        "term": "predict future",
-        "display": "Predict Future",
-        "count": 63,
-        "specificity": 1.59,
-        "prev_count": 21,
+        "count": 62,
+        "specificity": 1.81,
+        "prev_count": 30,
         "trend": "up",
         "trend_pct": 100
       },
@@ -394,25 +376,16 @@
         "term": "long video",
         "display": "Long Video",
         "count": 62,
-        "specificity": 1.79,
+        "specificity": 1.78,
         "prev_count": 29,
         "trend": "up",
         "trend_pct": 100
       },
       {
-        "term": "action-conditioned world",
-        "display": "Action-conditioned World",
-        "count": 61,
-        "specificity": 1.82,
-        "prev_count": 31,
-        "trend": "up",
-        "trend_pct": 97
-      },
-      {
-        "term": "joint-embedding predictive",
-        "display": "Joint-embedding Predictive",
-        "count": 60,
-        "specificity": 1.53,
+        "term": "spatial reasoning",
+        "display": "Spatial Reasoning",
+        "count": 62,
+        "specificity": 1.5,
         "prev_count": 24,
         "trend": "up",
         "trend_pct": 100
@@ -425,23 +398,50 @@
         "prev_count": 20,
         "trend": "up",
         "trend_pct": 100
+      },
+      {
+        "term": "joint-embedding predictive",
+        "display": "Joint-embedding Predictive",
+        "count": 59,
+        "specificity": 1.53,
+        "prev_count": 25,
+        "trend": "up",
+        "trend_pct": 100
+      },
+      {
+        "term": "predict future",
+        "display": "Predict Future",
+        "count": 59,
+        "specificity": 1.57,
+        "prev_count": 25,
+        "trend": "up",
+        "trend_pct": 100
+      },
+      {
+        "term": "action-conditioned world",
+        "display": "Action-conditioned World",
+        "count": 59,
+        "specificity": 1.81,
+        "prev_count": 33,
+        "trend": "up",
+        "trend_pct": 79
       }
     ],
     "physical_ai": [
       {
         "term": "robot manipulation",
         "display": "Robot Manipulation",
-        "count": 143,
-        "specificity": 2.94,
-        "prev_count": 106,
-        "trend": "up",
-        "trend_pct": 35
+        "count": 136,
+        "specificity": 2.93,
+        "prev_count": 111,
+        "trend": "flat",
+        "trend_pct": 23
       },
       {
         "term": "dexterous manipulation",
         "display": "Dexterous Manipulation",
         "count": 108,
-        "specificity": 3.87,
+        "specificity": 3.89,
         "prev_count": 41,
         "trend": "up",
         "trend_pct": 100
@@ -449,53 +449,53 @@
       {
         "term": "robot policies",
         "display": "Robot Policies",
-        "count": 98,
-        "specificity": 2.8,
-        "prev_count": 32,
+        "count": 94,
+        "specificity": 2.77,
+        "prev_count": 34,
         "trend": "up",
         "trend_pct": 100
       },
       {
         "term": "robot policy",
         "display": "Robot Policy",
-        "count": 69,
-        "specificity": 3.47,
-        "prev_count": 20,
+        "count": 67,
+        "specificity": 3.46,
+        "prev_count": 22,
         "trend": "up",
         "trend_pct": 100
       },
       {
         "term": "manipulation policies",
         "display": "Manipulation Policies",
-        "count": 55,
-        "specificity": 4.08,
-        "prev_count": 32,
+        "count": 53,
+        "specificity": 4.09,
+        "prev_count": 34,
         "trend": "up",
-        "trend_pct": 72
+        "trend_pct": 56
       },
       {
         "term": "action generation",
         "display": "Action Generation",
-        "count": 54,
-        "specificity": 2.51,
-        "prev_count": 10,
+        "count": 53,
+        "specificity": 2.53,
+        "prev_count": 8,
         "trend": "up",
         "trend_pct": 100
       },
       {
         "term": "partial differential equations",
         "display": "Partial Differential Equations",
-        "count": 53,
-        "specificity": 4.0,
-        "prev_count": 54,
+        "count": 52,
+        "specificity": 4.01,
+        "prev_count": 55,
         "trend": "flat",
-        "trend_pct": -2
+        "trend_pct": -5
       },
       {
         "term": "flow matching",
         "display": "Flow Matching",
         "count": 47,
-        "specificity": 1.58,
+        "specificity": 1.63,
         "prev_count": 21,
         "trend": "up",
         "trend_pct": 100
@@ -503,36 +503,36 @@
       {
         "term": "robotic manipulation yet",
         "display": "Robotic Manipulation Yet",
-        "count": 45,
-        "specificity": 4.38,
-        "prev_count": 24,
+        "count": 44,
+        "specificity": 4.39,
+        "prev_count": 25,
         "trend": "up",
-        "trend_pct": 88
+        "trend_pct": 76
       },
       {
         "term": "human demonstrations",
         "display": "Human Demonstrations",
-        "count": 44,
+        "count": 43,
         "specificity": 3.5,
-        "prev_count": 19,
+        "prev_count": 20,
         "trend": "up",
         "trend_pct": 100
       },
       {
         "term": "contact-rich manipulation",
         "display": "Contact-rich Manipulation",
-        "count": 40,
-        "specificity": 3.24,
-        "prev_count": 21,
+        "count": 38,
+        "specificity": 3.21,
+        "prev_count": 23,
         "trend": "up",
-        "trend_pct": 90
+        "trend_pct": 65
       },
       {
         "term": "world action wams",
         "display": "World Action Wams",
-        "count": 36,
+        "count": 35,
         "specificity": 1.62,
-        "prev_count": 8,
+        "prev_count": 9,
         "trend": "up",
         "trend_pct": 100
       },
@@ -540,26 +540,17 @@
         "term": "embodied intelligence",
         "display": "Embodied Intelligence",
         "count": 34,
-        "specificity": 2.48,
+        "specificity": 2.53,
         "prev_count": 34,
         "trend": "flat",
         "trend_pct": 0
       },
       {
-        "term": "robot actions",
-        "display": "Robot Actions",
-        "count": 32,
-        "specificity": 1.87,
-        "prev_count": 11,
-        "trend": "up",
-        "trend_pct": 100
-      },
-      {
         "term": "robotic manipulation requires",
         "display": "Robotic Manipulation Requires",
         "count": 31,
-        "specificity": 4.38,
-        "prev_count": 8,
+        "specificity": 4.39,
+        "prev_count": 7,
         "trend": "up",
         "trend_pct": 100
       },
@@ -569,6 +560,15 @@
         "count": 31,
         "specificity": 1.7,
         "prev_count": 12,
+        "trend": "up",
+        "trend_pct": 100
+      },
+      {
+        "term": "robot actions",
+        "display": "Robot Actions",
+        "count": 30,
+        "specificity": 1.83,
+        "prev_count": 13,
         "trend": "up",
         "trend_pct": 100
       },
@@ -585,7 +585,7 @@
         "term": "robot demonstrations",
         "display": "Robot Demonstrations",
         "count": 28,
-        "specificity": 3.31,
+        "specificity": 3.33,
         "prev_count": 5,
         "trend": "up",
         "trend_pct": 100
@@ -603,7 +603,7 @@
         "term": "humanoid robots",
         "display": "Humanoid Robots",
         "count": 27,
-        "specificity": 2.95,
+        "specificity": 2.97,
         "prev_count": 7,
         "trend": "up",
         "trend_pct": 100
@@ -612,16 +612,16 @@
         "term": "legged robots",
         "display": "Legged Robots",
         "count": 27,
-        "specificity": 3.81,
-        "prev_count": 21,
-        "trend": "flat",
-        "trend_pct": 29
+        "specificity": 3.83,
+        "prev_count": 20,
+        "trend": "up",
+        "trend_pct": 35
       },
       {
         "term": "visual observations",
         "display": "Visual Observations",
         "count": 27,
-        "specificity": 2.04,
+        "specificity": 2.12,
         "prev_count": 11,
         "trend": "up",
         "trend_pct": 100
@@ -630,7 +630,7 @@
         "term": "human videos",
         "display": "Human Videos",
         "count": 26,
-        "specificity": 2.77,
+        "specificity": 2.79,
         "prev_count": 16,
         "trend": "up",
         "trend_pct": 62
@@ -639,61 +639,61 @@
         "term": "long-horizon robotic manipulation",
         "display": "Long-horizon Robotic Manipulation",
         "count": 26,
-        "specificity": 4.37,
+        "specificity": 4.39,
         "prev_count": 17,
         "trend": "up",
         "trend_pct": 53
       },
       {
-        "term": "manipulation vision-language-action vla",
-        "display": "Manipulation Vision-language-action VLA",
-        "count": 25,
-        "specificity": 3.91,
-        "prev_count": 13,
-        "trend": "up",
-        "trend_pct": 92
-      },
-      {
         "term": "vision-language-action vla policies",
         "display": "Vision-language-action VLA Policies",
         "count": 25,
-        "specificity": 2.49,
+        "specificity": 2.5,
         "prev_count": 11,
         "trend": "up",
         "trend_pct": 100
       },
       {
+        "term": "manipulation vision-language-action vla",
+        "display": "Manipulation Vision-language-action VLA",
+        "count": 24,
+        "specificity": 3.91,
+        "prev_count": 14,
+        "trend": "up",
+        "trend_pct": 71
+      },
+      {
         "term": "physics-informed operator",
         "display": "Physics-informed Operator",
         "count": 24,
-        "specificity": 4.37,
+        "specificity": 4.39,
         "prev_count": 8,
+        "trend": "up",
+        "trend_pct": 100
+      },
+      {
+        "term": "egocentric human",
+        "display": "Egocentric Human",
+        "count": 23,
+        "specificity": 3.49,
+        "prev_count": 5,
         "trend": "up",
         "trend_pct": 100
       },
       {
         "term": "tactile sensing",
         "display": "Tactile Sensing",
-        "count": 23,
-        "specificity": 4.19,
-        "prev_count": 18,
+        "count": 22,
+        "specificity": 4.2,
+        "prev_count": 19,
         "trend": "flat",
-        "trend_pct": 28
-      },
-      {
-        "term": "egocentric human",
-        "display": "Egocentric Human",
-        "count": 23,
-        "specificity": 3.47,
-        "prev_count": 5,
-        "trend": "up",
-        "trend_pct": 100
+        "trend_pct": 16
       },
       {
         "term": "action prediction",
         "display": "Action Prediction",
         "count": 21,
-        "specificity": 2.3,
+        "specificity": 2.31,
         "prev_count": 1,
         "trend": "up",
         "trend_pct": null
@@ -703,18 +703,18 @@
       {
         "term": "medical imaging",
         "display": "Medical Imaging",
-        "count": 171,
+        "count": 170,
         "specificity": 3.78,
-        "prev_count": 153,
+        "prev_count": 151,
         "trend": "flat",
-        "trend_pct": 12
+        "trend_pct": 13
       },
       {
         "term": "medical image segmentation",
         "display": "Medical Image Segmentation",
-        "count": 133,
+        "count": 132,
         "specificity": 3.78,
-        "prev_count": 155,
+        "prev_count": 153,
         "trend": "flat",
         "trend_pct": -14
       },
@@ -731,7 +731,7 @@
         "term": "computed tomography",
         "display": "Computed Tomography",
         "count": 81,
-        "specificity": 3.6,
+        "specificity": 3.61,
         "prev_count": 71,
         "trend": "flat",
         "trend_pct": 14
@@ -739,29 +739,20 @@
       {
         "term": "drug discovery",
         "display": "Drug Discovery",
-        "count": 78,
+        "count": 77,
         "specificity": 3.78,
-        "prev_count": 65,
+        "prev_count": 63,
         "trend": "flat",
-        "trend_pct": 20
-      },
-      {
-        "term": "report generation",
-        "display": "Report Generation",
-        "count": 78,
-        "specificity": 3.78,
-        "prev_count": 97,
-        "trend": "flat",
-        "trend_pct": -20
+        "trend_pct": 22
       },
       {
         "term": "pathology foundation",
         "display": "Pathology Foundation",
-        "count": 77,
+        "count": 74,
         "specificity": 3.78,
         "prev_count": 61,
         "trend": "flat",
-        "trend_pct": 26
+        "trend_pct": 21
       },
       {
         "term": "brain mri",
@@ -773,22 +764,22 @@
         "trend_pct": 24
       },
       {
-        "term": "language llms",
-        "display": "Language Llms",
-        "count": 65,
-        "specificity": 2.3,
-        "prev_count": 47,
-        "trend": "up",
-        "trend_pct": 38
-      },
-      {
         "term": "whole-slide images",
         "display": "Whole-slide Images",
         "count": 63,
         "specificity": 3.78,
-        "prev_count": 29,
+        "prev_count": 27,
         "trend": "up",
         "trend_pct": 100
+      },
+      {
+        "term": "language llms",
+        "display": "Language Llms",
+        "count": 63,
+        "specificity": 2.27,
+        "prev_count": 49,
+        "trend": "flat",
+        "trend_pct": 29
       },
       {
         "term": "chest x-ray",
@@ -802,17 +793,17 @@
       {
         "term": "image classification",
         "display": "Image Classification",
-        "count": 59,
+        "count": 58,
         "specificity": 3.72,
-        "prev_count": 66,
+        "prev_count": 67,
         "trend": "flat",
-        "trend_pct": -11
+        "trend_pct": -13
       },
       {
         "term": "magnetic resonance imaging",
         "display": "Magnetic Resonance Imaging",
         "count": 58,
-        "specificity": 3.65,
+        "specificity": 3.66,
         "prev_count": 54,
         "trend": "flat",
         "trend_pct": 7
@@ -831,54 +822,54 @@
         "display": "Tumor Segmentation",
         "count": 54,
         "specificity": 3.78,
-        "prev_count": 44,
-        "trend": "flat",
-        "trend_pct": 23
+        "prev_count": 41,
+        "trend": "up",
+        "trend_pct": 32
       },
       {
         "term": "breast cancer",
         "display": "Breast Cancer",
         "count": 53,
         "specificity": 3.78,
+        "prev_count": 65,
+        "trend": "flat",
+        "trend_pct": -18
+      },
+      {
+        "term": "electronic health",
+        "display": "Electronic Health",
+        "count": 52,
+        "specificity": 3.58,
         "prev_count": 67,
         "trend": "flat",
-        "trend_pct": -21
+        "trend_pct": -22
       },
       {
         "term": "image analysis",
         "display": "Image Analysis",
-        "count": 52,
+        "count": 51,
         "specificity": 3.78,
-        "prev_count": 69,
+        "prev_count": 70,
         "trend": "flat",
-        "trend_pct": -25
+        "trend_pct": -27
       },
       {
         "term": "question answering",
         "display": "Question Answering",
-        "count": 49,
-        "specificity": 3.09,
-        "prev_count": 40,
+        "count": 48,
+        "specificity": 3.08,
+        "prev_count": 41,
         "trend": "flat",
-        "trend_pct": 22
-      },
-      {
-        "term": "radiology report",
-        "display": "Radiology Report",
-        "count": 49,
-        "specificity": 3.78,
-        "prev_count": 32,
-        "trend": "up",
-        "trend_pct": 53
+        "trend_pct": 17
       },
       {
         "term": "brain tumor",
         "display": "Brain Tumor",
         "count": 48,
         "specificity": 3.78,
-        "prev_count": 48,
+        "prev_count": 45,
         "trend": "flat",
-        "trend_pct": 0
+        "trend_pct": 7
       },
       {
         "term": "computational pathology",
@@ -921,45 +912,18 @@
         "display": "Clinical Reasoning",
         "count": 43,
         "specificity": 3.78,
-        "prev_count": 34,
-        "trend": "flat",
-        "trend_pct": 26
+        "prev_count": 33,
+        "trend": "up",
+        "trend_pct": 30
       },
       {
         "term": "lesion segmentation",
         "display": "Lesion Segmentation",
         "count": 42,
         "specificity": 3.78,
-        "prev_count": 56,
+        "prev_count": 54,
         "trend": "flat",
-        "trend_pct": -25
-      },
-      {
-        "term": "electronic health records",
-        "display": "Electronic Health Records",
-        "count": 37,
-        "specificity": 3.68,
-        "prev_count": 38,
-        "trend": "flat",
-        "trend_pct": -3
-      },
-      {
-        "term": "molecular property",
-        "display": "Molecular Property",
-        "count": 37,
-        "specificity": 3.78,
-        "prev_count": 29,
-        "trend": "flat",
-        "trend_pct": 28
-      },
-      {
-        "term": "property prediction",
-        "display": "Property Prediction",
-        "count": 37,
-        "specificity": 3.25,
-        "prev_count": 29,
-        "trend": "flat",
-        "trend_pct": 28
+        "trend_pct": -22
       },
       {
         "term": "anomaly detection",
@@ -969,6 +933,42 @@
         "prev_count": 25,
         "trend": "up",
         "trend_pct": 48
+      },
+      {
+        "term": "health records",
+        "display": "Health Records",
+        "count": 35,
+        "specificity": 3.68,
+        "prev_count": 42,
+        "trend": "flat",
+        "trend_pct": -17
+      },
+      {
+        "term": "radiology report generation",
+        "display": "Radiology Report Generation",
+        "count": 35,
+        "specificity": 3.78,
+        "prev_count": 22,
+        "trend": "up",
+        "trend_pct": 59
+      },
+      {
+        "term": "radiology reports",
+        "display": "Radiology Reports",
+        "count": 34,
+        "specificity": 3.78,
+        "prev_count": 21,
+        "trend": "up",
+        "trend_pct": 62
+      },
+      {
+        "term": "multiple instance",
+        "display": "Multiple Instance",
+        "count": 34,
+        "specificity": 3.78,
+        "prev_count": 26,
+        "trend": "up",
+        "trend_pct": 31
       }
     ]
   },
@@ -976,21 +976,21 @@
     "world_model": {
       "scores": [
         0.95,
-        0.522,
-        0.893,
+        0.524,
+        0.895,
         0.437,
-        0.33,
+        0.331,
         0.226
       ],
-      "points": "240,78 318,193 374,320 240,314 190,270 206,220"
+      "points": "240,78 319,193 374,321 240,314 190,270 206,220"
     },
     "physical_ai": {
       "scores": [
-        0.247,
-        0.68,
+        0.245,
+        0.682,
         0.95,
-        0.255,
-        0.199,
+        0.253,
+        0.198,
         0.232
       ],
       "points": "240,198 342,179 382,326 240,283 210,258 205,219"
@@ -998,11 +998,11 @@
     "medical_ai": {
       "scores": [
         0.557,
-        0.143,
-        0.293,
+        0.14,
+        0.292,
         0.95,
-        0.346,
-        0.392
+        0.345,
+        0.391
       ],
       "points": "240,145 261,227 284,266 240,402 188,271 181,205"
     }
@@ -1015,10 +1015,10 @@
       "medical_ai": 20441
     },
     "recent": {
-      "total": 293,
-      "world_model": 177,
-      "physical_ai": 86,
-      "medical_ai": 47
+      "total": 268,
+      "world_model": 168,
+      "physical_ai": 76,
+      "medical_ai": 39
     },
     "trends": [
       {
@@ -1059,42 +1059,42 @@
     {
       "topic": "Video World",
       "domain": "world_model",
-      "count": 345,
+      "count": 343,
       "trend": "up",
       "trend_pct": 100
     },
     {
       "topic": "World Modeling",
       "domain": "world_model",
-      "count": 259,
+      "count": 255,
       "trend": "up",
       "trend_pct": 100
     },
     {
       "topic": "Latent World",
       "domain": "world_model",
-      "count": 252,
+      "count": 249,
       "trend": "up",
       "trend_pct": 100
     },
     {
       "topic": "Medical Imaging",
       "domain": "medical_ai",
-      "count": 171,
+      "count": 170,
       "trend": "flat",
-      "trend_pct": 12
+      "trend_pct": 13
     },
     {
       "topic": "Robot Manipulation",
       "domain": "physical_ai",
-      "count": 143,
-      "trend": "up",
-      "trend_pct": 35
+      "count": 136,
+      "trend": "flat",
+      "trend_pct": 23
     },
     {
       "topic": "Medical Image Segmentation",
       "domain": "medical_ai",
-      "count": 133,
+      "count": 132,
       "trend": "flat",
       "trend_pct": -14
     }
@@ -1103,7 +1103,7 @@
     {
       "topic": "Video World",
       "domain": "world_model",
-      "count": 345,
+      "count": 343,
       "share_pct": 23,
       "trend": "up",
       "trend_pct": 100,
@@ -1116,10 +1116,10 @@
     {
       "topic": "Robot Manipulation",
       "domain": "physical_ai",
-      "count": 143,
-      "share_pct": 23,
-      "trend": "up",
-      "trend_pct": 35,
+      "count": 136,
+      "share_pct": 22,
+      "trend": "flat",
+      "trend_pct": 23,
       "icon": "⚡",
       "keywords": [
         "robot",
@@ -1129,10 +1129,10 @@
     {
       "topic": "Medical Imaging",
       "domain": "medical_ai",
-      "count": 171,
-      "share_pct": 22,
+      "count": 170,
+      "share_pct": 23,
       "trend": "flat",
-      "trend_pct": 12,
+      "trend_pct": 13,
       "icon": "💡",
       "keywords": [
         "medical",
