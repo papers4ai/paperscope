@@ -1,25 +1,8 @@
 {
-  "generated": "2026-12-28T18:33:52Z",
+  "generated": "2026-12-29T02:46:04Z",
   "source": "https://ccfddl.github.io/conference/allconf.yml",
-  "total": 328,
+  "total": 327,
   "conferences": [
-    {
-      "id": "slt26_20260701",
-      "title": "SLT",
-      "full_name": "IEEE Spoken Language Technology (SLT) Workshop",
-      "sub": "CG",
-      "sub_name": "Graphics & Multimedia",
-      "ccf": "C",
-      "core": "N",
-      "year": 2026,
-      "deadline": "2026-07-01T23:59:59+0000",
-      "abstract_deadline": "2026-06-24T23:59:00+0000",
-      "timezone": "AoE",
-      "date": "December 13-16, 2026",
-      "place": "Palermo, Sicily, Italy",
-      "link": "https://attend.ieee.org/slt-2026/",
-      "comment": "Abstract registration / full paper"
-    },
     {
       "id": "wine2026_20260702",
       "title": "WINE",
