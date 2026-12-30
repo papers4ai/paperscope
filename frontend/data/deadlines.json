@@ -1,7 +1,7 @@
 {
-  "generated": "2026-12-30T11:33:54Z",
+  "generated": "2026-12-30T19:03:24Z",
   "source": "https://ccfddl.github.io/conference/allconf.yml",
-  "total": 325,
+  "total": 327,
   "conferences": [
     {
       "id": "sigcse27_20260703",
@@ -1534,23 +1534,6 @@
       "comment": ""
     },
     {
-      "id": "ispa26_20260930",
-      "title": "ISPA",
-      "full_name": "IEEE International Symposium on Parallel and Distributed Processing with Applications",
-      "sub": "DS",
-      "sub_name": "Computer Architecture",
-      "ccf": "C",
-      "core": "C",
-      "year": 2026,
-      "deadline": "2026-09-30T23:59:59+0000",
-      "abstract_deadline": null,
-      "timezone": "AoE",
-      "date": "December 27-30, 2026",
-      "place": "Kuala Lumpur, Malaysia",
-      "link": "https://ieee-ai-for-science.org/2026/ispa/",
-      "comment": ""
-    },
-    {
       "id": "wicon2026_20260930",
       "title": "WiCON",
       "full_name": "International Wireless Internet Conference",
@@ -1888,6 +1871,23 @@
       "date": "March 7-11, 2027",
       "place": "Berlin, Germany",
       "link": "https://chiir2027.github.io/",
+      "comment": ""
+    },
+    {
+      "id": "ispa26_20261015",
+      "title": "ISPA",
+      "full_name": "IEEE International Symposium on Parallel and Distributed Processing with Applications",
+      "sub": "DS",
+      "sub_name": "Computer Architecture",
+      "ccf": "C",
+      "core": "C",
+      "year": 2026,
+      "deadline": "2026-10-15T23:59:59+0000",
+      "abstract_deadline": null,
+      "timezone": "AoE",
+      "date": "December 27-31, 2026",
+      "place": "Kuala Lumpur, Malaysia",
+      "link": "https://ieee-ai-for-science.org/2026/ispa/",
       "comment": ""
     },
     {
@@ -4169,6 +4169,23 @@
       "comment": ""
     },
     {
+      "id": "jcc2027_20270201",
+      "title": "JCC",
+      "full_name": "International Conference on JointCloud Computing",
+      "sub": "DS",
+      "sub_name": "Computer Architecture",
+      "ccf": "C",
+      "core": "N",
+      "year": 2027,
+      "deadline": "2027-02-01T23:59:59+0000",
+      "abstract_deadline": "2027-01-25T23:59:59+0000",
+      "timezone": "AoE",
+      "date": "June 8-11, 2027",
+      "place": "Oxford Brookes University, Oxford, UK",
+      "link": "https://ieee-cisose-congress.org/2027/jcc/",
+      "comment": "Regular research papers"
+    },
+    {
       "id": "interact27_20270201",
       "title": "INTERACT",
       "full_name": "IFIP TC13 International Conference on Human-Computer Interaction",
@@ -5135,6 +5152,23 @@
       "date": "September 13-17, 2027",
       "place": "Foz do Iguaçu, Brazil",
       "link": "https://ijcb2027.ieee-biometrics.org/",
+      "comment": ""
+    },
+    {
+      "id": "itc2027_20270409",
+      "title": "ITC",
+      "full_name": "International Test Conference",
+      "sub": "DS",
+      "sub_name": "Computer Architecture",
+      "ccf": "B",
+      "core": "A",
+      "year": 2027,
+      "deadline": "2027-04-09T23:59:59+0000",
+      "abstract_deadline": "2027-03-05T23:59:59+0000",
+      "timezone": "AoE",
+      "date": "October 10-15, 2027",
+      "place": "Grand Hyatt San Antonio Riverwalk, TX, USA",
+      "link": "https://www.itctestweek.org/",
       "comment": ""
     },
     {
