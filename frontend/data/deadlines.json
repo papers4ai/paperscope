@@ -1,25 +1,8 @@
 {
-  "generated": "2026-12-31T11:57:06Z",
+  "generated": "2026-12-31T19:35:13Z",
   "source": "https://ccfddl.github.io/conference/allconf.yml",
-  "total": 327,
+  "total": 329,
   "conferences": [
-    {
-      "id": "sigcse27_20260703",
-      "title": "SIGCSE",
-      "full_name": "Technical Symposium on Computer Science Education Conference",
-      "sub": "MX",
-      "sub_name": "Interdisciplinary",
-      "ccf": "N",
-      "core": "A",
-      "year": 2027,
-      "deadline": "2026-07-03T23:59:59-1200",
-      "abstract_deadline": "2026-06-26T23:59:59-1200",
-      "timezone": "UTC-12",
-      "date": "February 17-20, 2027",
-      "place": "Sacramento, California, USA",
-      "link": "https://2027.sigcse-ts.acm.org/",
-      "comment": ""
-    },
     {
       "id": "accv26_20260705",
       "title": "ACCV",
@@ -3659,23 +3642,6 @@
       "comment": "Cycle 1"
     },
     {
-      "id": "ches27_20270115",
-      "title": "CHES",
-      "full_name": "International Conference on Cryptographic Hardware and Embedded Systems",
-      "sub": "SC",
-      "sub_name": "Security",
-      "ccf": "B",
-      "core": "A",
-      "year": 2027,
-      "deadline": "2027-01-15T23:59:59+0000",
-      "abstract_deadline": null,
-      "timezone": "AoE",
-      "date": "September 6 - 9, 2027",
-      "place": "Cancún, Mexico",
-      "link": "https://ches.iacr.org/2027/",
-      "comment": "Schedule for TCHES Volume 2027/3"
-    },
-    {
       "id": "sigmod28_20270117",
       "title": "SIGMOD",
       "full_name": "ACM Conference on Management of Data",
@@ -4390,6 +4356,23 @@
       "comment": "First review notification: Mar 26, 2027; revised paper due: Apr 23, 2027"
     },
     {
+      "id": "podc27_20270208",
+      "title": "PODC",
+      "full_name": "ACM Symposium on Principles of Distributed Computing",
+      "sub": "DS",
+      "sub_name": "Computer Architecture",
+      "ccf": "B",
+      "core": "A*",
+      "year": 2027,
+      "deadline": "2027-02-08T23:59:59+0000",
+      "abstract_deadline": "2027-02-02T23:59:59+0000",
+      "timezone": "AoE",
+      "date": "June 21-25, 2027",
+      "place": "Reykjavik University, Reykjavik, Iceland",
+      "link": "https://www.podc.org/podc2027/",
+      "comment": ""
+    },
+    {
       "id": "interspeech27_20270210",
       "title": "InterSpeech",
       "full_name": "Conference of the International Speech Communication Association",
@@ -4439,6 +4422,23 @@
       "place": "Durham, England, United Kingdom",
       "link": "https://www.sacmat.org/2027/",
       "comment": "Second Cycle"
+    },
+    {
+      "id": "ches27_20270215",
+      "title": "CHES",
+      "full_name": "International Conference on Cryptographic Hardware and Embedded Systems",
+      "sub": "SC",
+      "sub_name": "Security",
+      "ccf": "B",
+      "core": "A",
+      "year": 2027,
+      "deadline": "2027-02-15T23:59:59+0000",
+      "abstract_deadline": null,
+      "timezone": "AoE",
+      "date": "September 6 - 9, 2027",
+      "place": "Cancún, Mexico",
+      "link": "https://ches.iacr.org/2027/",
+      "comment": "Schedule for TCHES Volume 2027/3 (final regular issue; Issue 4 submission cancelled; other dates tentative)"
     },
     {
       "id": "mobilehci27_20270217",
@@ -4728,6 +4728,40 @@
       "place": "Milan, Italy",
       "link": "https://conf.researchr.org/home/RE-2027",
       "comment": "Research Papers"
+    },
+    {
+      "id": "cloud27_20270303",
+      "title": "Cloud",
+      "full_name": "IEEE International Conference on Cloud Computing",
+      "sub": "MX",
+      "sub_name": "Interdisciplinary",
+      "ccf": "C",
+      "core": "B",
+      "year": 2027,
+      "deadline": "2027-03-03T23:59:59+0000",
+      "abstract_deadline": null,
+      "timezone": "AoE",
+      "date": "July 5-9, 2027",
+      "place": "Abu Dhabi, UAE",
+      "link": "https://services.conferences.computer.org/2027/cloud-2027/",
+      "comment": ""
+    },
+    {
+      "id": "icws27_20270303",
+      "title": "ICWS",
+      "full_name": "IEEE International Conference on Web Services (Research Track)",
+      "sub": "SE",
+      "sub_name": "Software Engineering",
+      "ccf": "B",
+      "core": "A",
+      "year": 2027,
+      "deadline": "2027-03-03T23:59:59+0000",
+      "abstract_deadline": null,
+      "timezone": "AoE",
+      "date": "July 5-9, 2027",
+      "place": "Abu Dhabi, UAE",
+      "link": "https://services.conferences.computer.org/2027/icws-2027/",
+      "comment": ""
     },
     {
       "id": "icdar2027_20270305",
@@ -5189,23 +5223,6 @@
       "comment": "Round 2; Regular research papers; notification June 2027 (TBD)"
     },
     {
-      "id": "ches27_20270415",
-      "title": "CHES",
-      "full_name": "International Conference on Cryptographic Hardware and Embedded Systems",
-      "sub": "SC",
-      "sub_name": "Security",
-      "ccf": "B",
-      "core": "A",
-      "year": 2027,
-      "deadline": "2027-04-15T23:59:59+0000",
-      "abstract_deadline": null,
-      "timezone": "AoE",
-      "date": "September 6 - 9, 2027",
-      "place": "Cancún, Mexico",
-      "link": "https://ches.iacr.org/2027/",
-      "comment": "Schedule for TCHES Volume 2027/4"
-    },
-    {
       "id": "securecomm27_20270415",
       "title": "SecureComm",
       "full_name": "International Conference on Security and Privacy in Communication Networks",
@@ -5272,6 +5289,23 @@
       "place": "Vienna, Austria",
       "link": "https://www.esorics2027.org/",
       "comment": "Spring"
+    },
+    {
+      "id": "qrs27_20270420",
+      "title": "QRS",
+      "full_name": "IEEE International Conference on Software Quality, Reliability and Security",
+      "sub": "SE",
+      "sub_name": "Software Engineering",
+      "ccf": "C",
+      "core": "C",
+      "year": 2027,
+      "deadline": "2027-04-20T23:59:59+0000",
+      "abstract_deadline": "2027-04-06T23:59:59+0000",
+      "timezone": "AoE",
+      "date": "July 20-22, 2027",
+      "place": "Paris, France",
+      "link": "https://qrs27.techconf.org/",
+      "comment": ""
     },
     {
       "id": "cgi27_20270421",
