@@ -1,7 +1,7 @@
 {
-  "generated": "2027-01-01T01:12:34Z",
+  "generated": "2027-01-01T12:11:25Z",
   "source": "https://ccfddl.github.io/conference/allconf.yml",
-  "total": 329,
+  "total": 331,
   "conferences": [
     {
       "id": "accv26_20260705",
@@ -2758,6 +2758,23 @@
       "comment": "Issue 3 Paper Submission Deadline"
     },
     {
+      "id": "wisec27_20261130",
+      "title": "WiSec",
+      "full_name": "ACM Conference on Security and Privacy in Wireless and Mobile Networks",
+      "sub": "SC",
+      "sub_name": "Security",
+      "ccf": "C",
+      "core": "B",
+      "year": 2027,
+      "deadline": "2026-11-30T23:59:59+0000",
+      "abstract_deadline": null,
+      "timezone": "AoE",
+      "date": "June 29 - July 2, 2027",
+      "place": "Singapore",
+      "link": "https://ntu-dtc.github.io/wisec2027/",
+      "comment": "Round 1"
+    },
+    {
       "id": "vldb27_20261201",
       "title": "VLDB",
       "full_name": "International Conference on Very Large Data Bases",
@@ -4439,6 +4456,23 @@
       "place": "Cancún, Mexico",
       "link": "https://ches.iacr.org/2027/",
       "comment": "Schedule for TCHES Volume 2027/3 (final regular issue; Issue 4 submission cancelled; other dates tentative)"
+    },
+    {
+      "id": "wisec27_20270215",
+      "title": "WiSec",
+      "full_name": "ACM Conference on Security and Privacy in Wireless and Mobile Networks",
+      "sub": "SC",
+      "sub_name": "Security",
+      "ccf": "C",
+      "core": "B",
+      "year": 2027,
+      "deadline": "2027-02-15T23:59:59+0000",
+      "abstract_deadline": null,
+      "timezone": "AoE",
+      "date": "June 29 - July 2, 2027",
+      "place": "Singapore",
+      "link": "https://ntu-dtc.github.io/wisec2027/",
+      "comment": "Round 2"
     },
     {
       "id": "mobilehci27_20270217",
